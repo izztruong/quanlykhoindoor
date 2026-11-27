@@ -86,6 +86,9 @@ CHUNG; giá ÷ 1,08. Menu theo quán gán CHỈ món mới (54 dòng): M080–M0
 **26/11:** 29 bản riêng MĐ/VT = bản chung thay NL15 → VT04 (giữ số gam). **27/11 Bếp nóng** (sheet "Cost menu Mỹ Đình"):
 18 món `M109`–`M126` (Đồ ăn vặt, giá ảnh ÷ 1,08) + 10 TP `TP0031`–`TP0040` (giá 0), công thức chung, menu gán Bếp nóng TS + MD;
 đặt đơn vị công thức Gam cho 64 hàng bếp; thêm `NVLBEP96/97/99`; Dấm gạo 130.000/chai = 4.900 g. Củ cải (`NVLBEP97`) giá vốn đang 0.
+**27/11 Tiệm bánh** (file "Công thức bánh tổng hợp"): 13 món mới `BANH001`–`BANH013` (loại Trà, giá cột H ÷ 1,08), công thức
+chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam cho 27 hàng bánh (chưa rõ → 1000); thêm `NVLBANH51` Chuối,
+`NVLBANH52` Phẩm màu xanh (giá vốn 0). Món cũ M048–M067 không đổi.
 
 ### Giá VAT riêng cho Vũ Ngọc Phan và Xuân La từ 01/11/2026 — ĐÃ nạp vào DB production, CHƯA bấm thử
 77 món TRA/THANH_PHAM mã `M`/`TP`+số: giá bán riêng = giá chung × 1,08 làm tròn đồng (vẫn giữ).
