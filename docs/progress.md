@@ -89,6 +89,8 @@ CHUNG; giá ÷ 1,08. Menu theo quán gán CHỈ món mới (54 dòng): M080–M0
 **27/11 Tiệm bánh** (file "Công thức bánh tổng hợp"): 13 món mới `BANH001`–`BANH013` (loại Trà, giá cột H ÷ 1,08), công thức
 chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam cho 27 hàng bánh (chưa rõ → 1000); thêm `NVLBANH51` Chuối,
 `NVLBANH52` Phẩm màu xanh (giá vốn 0). Món cũ M048–M067 không đổi.
+**29/11:** 113 món đang "chưa gán quán" (mọi quán thấy) được gán cho Tây Sơn, Việt Trì, Mĩ Đình, Xuân La, Vũ Ngọc Phan
+(565 dòng) — nay không còn món nào chưa gán; Văn Phòng không còn món nào trong menu.
 
 ### Giá VAT riêng cho Vũ Ngọc Phan và Xuân La từ 01/11/2026 — ĐÃ nạp vào DB production, CHƯA bấm thử
 77 món TRA/THANH_PHAM mã `M`/`TP`+số: giá bán riêng = giá chung × 1,08 làm tròn đồng (vẫn giữ).
