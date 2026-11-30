@@ -1322,6 +1322,9 @@ model BakeryOrder {
   supplier      Supplier          @relation(fields: [supplierId], references: [id])
   /// Ngày cần giao — ngày trần, cùng lý do @db.Date như BakerySale.soldOn.
   deliveryOn    DateTime          @db.Date
+  /// Tiệm bánh chọn lúc xác nhận. false = quán tự qua lấy / tiệm bánh tự giao: bỏ bước vận chuyển,
+  /// đơn đi thẳng CONFIRMED → COMPLETED. Mặc định true để đơn cũ và app cũ (không gửi trường) giữ luồng cũ.
+  needsDelivery Boolean           @default(true)
   note          String?
   createdById   String?
   createdBy     User?             @relation("BakeryOrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)

@@ -43,6 +43,12 @@ const stepItems = z
 
 export const bakeryOrderStepSchema = z.object({ items: stepItems });
 
+/**
+ * Tiệm bánh xác nhận và chọn luôn có cần vận chuyển không. Thiếu trường = true: app cũ chưa có ô này
+ * phải giữ đúng luồng 4 bước cũ.
+ */
+export const bakeryOrderConfirmSchema = z.object({ items: stepItems, needsDelivery: z.boolean().default(true) });
+
 export const bakeryOrderReceiveSchema = z.object({
   items: stepItems,
   /** Có CẢ GIỜ — thành mốc kỳ Check Cost của phiếu nhập tự sinh. Bỏ trống = lúc bấm. */

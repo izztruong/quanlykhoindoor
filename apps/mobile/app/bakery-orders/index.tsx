@@ -86,6 +86,7 @@ export default function BakeryOrdersScreen() {
               meta={[
                 { label: "Ngày giao", value: formatDateOnly(item.deliveryOn) },
                 { label: "Số loại bánh", value: String(item._count?.items ?? 0) },
+                ...(item.needsDelivery ? [] : [{ label: "Vận chuyển", value: "Không cần" }]),
               ]}
             />
           )}

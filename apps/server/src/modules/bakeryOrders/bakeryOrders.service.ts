@@ -10,6 +10,7 @@ import { resolveTargetUserId } from "../../utils/targetUser";
 import { withCatalogVat } from "../../utils/vat";
 import { parseDateOnly } from "../../utils/vnTime";
 import type {
+  bakeryOrderConfirmSchema,
   bakeryOrderCreateSchema,
   bakeryOrderReceiveSchema,
   bakeryOrderReceivedEditSchema,
@@ -231,8 +232,11 @@ export async function createBakeryOrder(data: z.infer<typeof bakeryOrderCreateSc
   });
 }
 
-/** Tiệm bánh xác nhận SL nhận làm. Đơn giá chốt ở bước này. */
-export async function confirmBakeryOrder(id: string, data: z.infer<typeof bakeryOrderStepSchema>, user: AuthUser | undefined) {
+/**
+ * Tiệm bánh xác nhận SL nhận làm. Đơn giá chốt ở bước này, và tiệm bánh chọn luôn có cần vận chuyển
+ * không — không cần thì đơn chờ quán nhận thẳng từ CONFIRMED (xem `receiveBakeryOrder`).
+ */
+export async function confirmBakeryOrder(id: string, data: z.infer<typeof bakeryOrderConfirmSchema>, user: AuthUser | undefined) {
   const order = await findScopedBakeryOrder(id, user);
   assertActor(user, order.supplier.bakeryUserId, "Chỉ tiệm bánh nhận đơn mới xác nhận được");
   assertStatus(order, "ORDERED", "Đơn không còn ở bước chờ tiệm bánh xác nhận");
@@ -253,7 +257,12 @@ export async function confirmBakeryOrder(id: string, data: z.infer<typeof bakery
   }
 
   await prisma.$transaction(async (tx) => {
-    await transition(tx, id, "ORDERED", { status: "CONFIRMED", confirmedById: user?.id, confirmedAt: new Date() });
+    await transition(tx, id, "ORDERED", {
+      status: "CONFIRMED",
+      needsDelivery: data.needsDelivery,
+      confirmedById: user?.id,
+      confirmedAt: new Date(),
+    });
     for (const it of order.items) {
       await tx.bakeryOrderItem.update({
         where: { id: it.id },
@@ -290,6 +299,7 @@ export async function cancelBakeryOrder(id: string, user: AuthUser | undefined) 
 /** Người vận chuyển xác nhận SL thực lấy từ tiệm bánh. */
 export async function pickUpBakeryOrder(id: string, data: z.infer<typeof bakeryOrderStepSchema>, user: AuthUser | undefined) {
   const order = await findScopedBakeryOrder(id, user);
+  if (!order.needsDelivery) throw new HttpError(409, "Đơn này không cần vận chuyển — quán nhận hàng trực tiếp");
   assertStatus(order, "CONFIRMED", "Đơn chưa được tiệm bánh xác nhận, hoặc đã có người lấy hàng");
   const quantities = stepQuantities(order, data.items);
 
@@ -314,7 +324,13 @@ export async function receiveBakeryOrder(
 ): Promise<{ order: ScopedOrder; affectedCostChecks: AffectedCostCheck[] }> {
   const order = await findScopedBakeryOrder(id, user);
   assertActor(user, order.shopUserId, "Chỉ quán đặt đơn mới xác nhận nhận hàng được");
-  assertStatus(order, "IN_TRANSIT", "Đơn chưa ở bước đang giao");
+  // Đơn không vận chuyển chờ nhận ngay từ CONFIRMED; đơn có vận chuyển phải qua bước lấy hàng trước.
+  const from = order.needsDelivery ? "IN_TRANSIT" : "CONFIRMED";
+  assertStatus(
+    order,
+    from,
+    order.needsDelivery ? "Đơn chưa ở bước đang giao" : "Đơn chưa được tiệm bánh xác nhận, hoặc đã nhận hàng rồi",
+  );
 
   const quantities = stepQuantities(order, data.items);
   const receivedAt = data.receivedAt ?? new Date();
@@ -323,7 +339,7 @@ export async function receiveBakeryOrder(
   const lines = importLines(order, quantities);
 
   await prisma.$transaction(async (tx) => {
-    await transition(tx, id, "IN_TRANSIT", { status: "COMPLETED", receivedById: user?.id, receivedAt });
+    await transition(tx, id, from, { status: "COMPLETED", receivedById: user?.id, receivedAt });
     for (const it of order.items) {
       await tx.bakeryOrderItem.update({ where: { id: it.id }, data: { receivedQty: quantities.get(it.productId) } });
     }

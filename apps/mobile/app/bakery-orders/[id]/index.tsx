@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -24,12 +24,23 @@ const STEPS = [
 ] as const;
 type StepKey = (typeof STEPS)[number]["key"];
 
-/** Bước đang chờ nhập ở từng trạng thái, và cột của bước trước để điền sẵn. */
-const ACTIVE_STEP: Partial<Record<BakeryOrder["status"], { column: StepKey; prefillFrom: StepKey }>> = {
-  ORDERED: { column: "confirmedQty", prefillFrom: "orderedQty" },
-  CONFIRMED: { column: "pickedUpQty", prefillFrom: "confirmedQty" },
-  IN_TRANSIT: { column: "receivedQty", prefillFrom: "pickedUpQty" },
-};
+/** Đơn không vận chuyển không có bước "VC lấy" — ẩn hẳn, để SL nhận được so với SL tiệm bánh XN. */
+const visibleSteps = (order: BakeryOrder) => (order.needsDelivery ? STEPS : STEPS.filter((s) => s.key !== "pickedUpQty"));
+
+/**
+ * Bước đang chờ nhập, và cột của bước trước để điền sẵn. Đơn không vận chuyển chờ quán nhận ngay từ
+ * CONFIRMED — server chốt lại y như vậy.
+ */
+function activeStep(order: BakeryOrder): { column: StepKey; prefillFrom: StepKey } | undefined {
+  if (order.status === "ORDERED") return { column: "confirmedQty", prefillFrom: "orderedQty" };
+  if (order.status === "CONFIRMED") {
+    return order.needsDelivery
+      ? { column: "pickedUpQty", prefillFrom: "confirmedQty" }
+      : { column: "receivedQty", prefillFrom: "confirmedQty" };
+  }
+  if (order.status === "IN_TRANSIT") return { column: "receivedQty", prefillFrom: "pickedUpQty" };
+  return undefined;
+}
 
 const num = (v: string | number | null | undefined) => (v == null ? null : Number(v));
 
@@ -59,6 +70,8 @@ export default function BakeryOrderDetailScreen() {
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [receivedAt, setReceivedAt] = useState<Date | null>(null);
   const [editingReceived, setEditingReceived] = useState(false);
+  // Ô "Cần vận chuyển" ở bước tiệm bánh xác nhận — mặc định bật, đúng luồng 4 bước cũ.
+  const [needsDelivery, setNeedsDelivery] = useState(true);
 
   if (isLoading) {
     return (
@@ -78,21 +91,23 @@ export default function BakeryOrderDetailScreen() {
   }
 
   const items = order.items ?? [];
+  const steps = visibleSteps(order);
   const isBakerySide = scopeAll || user?.id === order.supplier.bakeryUserId;
   const isShopSide = scopeAll || user?.id === order.shopUserId;
+  const waitingStep = activeStep(order);
 
   // Ai được nhập ở bước đang chờ. Server chốt lại y như vậy — đây chỉ để ẩn nút.
   const canActNow =
-    (order.status === "ORDERED" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide) ||
-    (order.status === "CONFIRMED" && can("BAKERY_ORDERS", "PICKUP")) ||
-    (order.status === "IN_TRANSIT" && can("BAKERY_ORDERS", "RECEIVE") && isShopSide);
+    (waitingStep?.column === "confirmedQty" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide) ||
+    (waitingStep?.column === "pickedUpQty" && can("BAKERY_ORDERS", "PICKUP")) ||
+    (waitingStep?.column === "receivedQty" && can("BAKERY_ORDERS", "RECEIVE") && isShopSide);
   const canCancel = order.status === "ORDERED" && can("BAKERY_ORDERS", "CANCEL") && isShopSide;
   const canReject = order.status === "ORDERED" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide;
   const canEditReceived = order.status === "COMPLETED" && can("BAKERY_ORDERS", "EDIT");
 
   const active = editingReceived
     ? { column: "receivedQty" as StepKey, prefillFrom: "receivedQty" as StepKey }
-    : ACTIVE_STEP[order.status];
+    : waitingStep;
   const inputColumn = canActNow || editingReceived ? active?.column : undefined;
   const values: Record<string, string> =
     draft ??
@@ -113,6 +128,7 @@ export default function BakeryOrderDetailScreen() {
     setDraft(null);
     setReceivedAt(null);
     setEditingReceived(false);
+    setNeedsDelivery(true);
   };
 
   function collect() {
@@ -135,9 +151,9 @@ export default function BakeryOrderDetailScreen() {
       },
     };
     if (editingReceived) actions.editReceived.mutate({ items: stepItems, receivedAt: at }, afterReceive);
-    else if (order!.status === "ORDERED") actions.confirm.mutate(stepItems, { onSuccess: reset });
-    else if (order!.status === "CONFIRMED") actions.pickUp.mutate(stepItems, { onSuccess: reset });
-    else if (order!.status === "IN_TRANSIT") actions.receive.mutate({ items: stepItems, receivedAt: at }, afterReceive);
+    else if (active?.column === "confirmedQty") actions.confirm.mutate({ items: stepItems, needsDelivery }, { onSuccess: reset });
+    else if (active?.column === "pickedUpQty") actions.pickUp.mutate(stepItems, { onSuccess: reset });
+    else if (active?.column === "receivedQty") actions.receive.mutate({ items: stepItems, receivedAt: at }, afterReceive);
   }
 
   function confirmThen(title: string, message: string, label: string, run: () => void) {
@@ -149,9 +165,9 @@ export default function BakeryOrderDetailScreen() {
 
   const submitLabel = editingReceived
     ? "Lưu số lượng nhận"
-    : order.status === "ORDERED"
+    : active?.column === "confirmedQty"
       ? "Xác nhận đơn"
-      : order.status === "CONFIRMED"
+      : active?.column === "pickedUpQty"
         ? "Xác nhận đã lấy hàng"
         : "Xác nhận đã nhận hàng";
 
@@ -168,8 +184,8 @@ export default function BakeryOrderDetailScreen() {
   /** Ô lệch với bước liền trước thì tô màu — lệch ở đâu là thấy ngay ở đó. */
   function differsFromPrevious(it: BakeryOrderItem, stepIndex: number) {
     if (stepIndex === 0) return false;
-    const current = num(it[STEPS[stepIndex].key]);
-    const previous = num(it[STEPS[stepIndex - 1].key]);
+    const current = num(it[steps[stepIndex].key]);
+    const previous = num(it[steps[stepIndex - 1].key]);
     return current != null && previous != null && current !== previous;
   }
 
@@ -206,7 +222,7 @@ export default function BakeryOrderDetailScreen() {
                   {it.product.code}
                   {unit ? ` · ${unit}` : ""}
                 </Text>
-                {STEPS.map((step, stepIndex) =>
+                {steps.map((step, stepIndex) =>
                   step.key === inputColumn ? (
                     <Input
                       key={step.key}
@@ -252,6 +268,22 @@ export default function BakeryOrderDetailScreen() {
         {inputColumn ? (
           <Card>
             <CardBody style={styles.actionCard}>
+              {inputColumn === "confirmedQty" ? (
+                <View style={styles.switchRow}>
+                  <View style={styles.switchText}>
+                    <Text style={styles.switchLabel}>Cần vận chuyển</Text>
+                    <Text style={styles.muted}>
+                      Tắt nếu quán tự qua lấy hoặc tiệm bánh tự giao — đơn bỏ qua bước vận chuyển, quán nhận hàng luôn.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={needsDelivery}
+                    disabled={pending}
+                    onValueChange={setNeedsDelivery}
+                    trackColor={{ true: colors.primary, false: colors.borderStrong }}
+                  />
+                </View>
+              ) : null}
               {showReceivedAt ? (
                 <DateTimeField
                   label="Thời gian nhận"
@@ -285,7 +317,14 @@ export default function BakeryOrderDetailScreen() {
           <CardBody style={styles.infoCard}>
             <StepLine label="Quán đặt" who={order.createdBy?.name} at={order.createdAt} />
             <StepLine label="Tiệm bánh xác nhận" who={order.confirmedBy?.name} at={order.confirmedAt} />
-            <StepLine label="Vận chuyển lấy hàng" who={order.pickedUpBy?.name} at={order.pickedUpAt} />
+            {order.needsDelivery ? (
+              <StepLine label="Vận chuyển lấy hàng" who={order.pickedUpBy?.name} at={order.pickedUpAt} />
+            ) : (
+              <View style={styles.stepLine}>
+                <Text style={styles.muted}>Vận chuyển</Text>
+                <Text style={styles.stepWho}>Không cần — quán nhận trực tiếp</Text>
+              </View>
+            )}
             <StepLine label="Quán nhận hàng" who={order.receivedBy?.name} at={order.receivedAt} />
             {order.status === "CANCELLED" ? (
               <StepLine label="Huỷ / từ chối" who={order.cancelledBy?.name} at={order.cancelledAt} />
@@ -362,6 +401,9 @@ const styles = StyleSheet.create({
   warnText: { fontSize: fontSize.sm, color: colors.warning },
   notes: { gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
   actionCard: { gap: spacing.md, paddingTop: spacing.lg },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  switchText: { flex: 1, gap: 2 },
+  switchLabel: { fontSize: fontSize.md, fontWeight: "600", color: colors.text },
   stepLine: { gap: 2 },
   stepWho: { fontSize: fontSize.sm, color: colors.text, fontWeight: "600" },
   stepPending: { fontSize: fontSize.sm, color: colors.textFaint },

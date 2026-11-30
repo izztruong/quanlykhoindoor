@@ -4,6 +4,7 @@ import { requirePermission } from "../../middleware/auth";
 import { parsePagination } from "../../utils/pagination";
 import { parseDateOnly } from "../../utils/vnTime";
 import {
+  bakeryOrderConfirmSchema,
   bakeryOrderCreateSchema,
   bakeryOrderListQuerySchema,
   bakeryOrderReceiveSchema,
@@ -79,7 +80,7 @@ bakeryOrdersRouter.post("/", requirePermission("BAKERY_ORDERS", "ADD"), async (r
 });
 
 bakeryOrdersRouter.post("/:id/confirm", requirePermission("BAKERY_ORDERS", "CONFIRM"), async (req, res) => {
-  const data = bakeryOrderStepSchema.parse(req.body);
+  const data = bakeryOrderConfirmSchema.parse(req.body);
   res.json(await confirmBakeryOrder(req.params.id as string, data, req.user));
 });
 

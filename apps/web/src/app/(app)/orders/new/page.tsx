@@ -1,60 +1,40 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardBody } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import { Select } from "@/components/ui/Select";
+import { ProductQuantityTable, parseQuantityInput } from "@/components/ui/ProductQuantityTable";
 import { useProducts } from "@/hooks/useCatalog";
 import { useCreateSalesOrder } from "@/hooks/useSalesOrders";
 import { ApiError } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/auth";
 import { type ExcelColumn, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
-import { zodResolver } from "@hookform/resolvers/zod";
+import type { Product, ProductType } from "@/types";
 import ExcelJS from "exceljs";
-import { ChevronDown, Download, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
-import { z } from "zod";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-const formSchema = z.object({
-  note: z.string().optional(),
-  items: z
-    .array(
-      z.object({
-        productId: z.string().min(1, "Chọn hàng hoá"),
-        quantity: z.number().positive("Số lượng phải > 0"),
-      }),
-    )
-    .min(1, "Cần ít nhất 1 hàng hoá"),
-});
-
-type FormValues = z.infer<typeof formSchema>;
+/** Cùng 6 loại và cùng thứ tự với phiếu kiểm quán. */
+const PRODUCT_TYPE_GROUPS: { key: ProductType; label: string }[] = [
+  { key: "NVL", label: "Nguyên vật liệu" },
+  { key: "NVL_TIEU_HAO", label: "Nguyên vật liệu tiêu hao" },
+  { key: "COC_TAKE", label: "Cốc & ống hút" },
+  { key: "BANH", label: "Bánh" },
+  { key: "DUNG_CU", label: "Dụng cụ" },
+  { key: "KHAC", label: "Khác" },
+];
 
 export default function NewOrderPage() {
   const router = useRouter();
   const { data: currentUser } = useCurrentUser();
-  const { data: products = [] } = useProducts({ activeOnly: true });
+  const { data: products = [], isLoading: productsLoading } = useProducts({ activeOnly: true });
   const createOrder = useCreateSalesOrder();
+  const [note, setNote] = useState("");
+  // SL theo productId — bày sẵn mọi hàng như phiếu kiểm, ô trống = không đặt.
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-
-  const {
-    register,
-    control,
-    handleSubmit,
-    watch,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      note: "",
-      items: [{ productId: "", quantity: 1 }],
-    },
-  });
-
-  const { fields, append, remove, replace } = useFieldArray({ control, name: "items" });
-  const items = watch("items");
 
   const [excelMenuOpen, setExcelMenuOpen] = useState(false);
   const excelMenuRef = useRef<HTMLDivElement>(null);
@@ -70,6 +50,27 @@ export default function NewOrderPage() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [excelMenuOpen]);
+
+  // Nhóm hàng trước rồi tới tên — hàng cùng nhóm nằm liền nhau, giống phiếu kiểm quán.
+  const productsByType = useMemo(() => {
+    const map = new Map<ProductType, Product[]>();
+    for (const p of products) {
+      const list = map.get(p.type) ?? [];
+      list.push(p);
+      map.set(p.type, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => (a.productGroup?.name ?? "").localeCompare(b.productGroup?.name ?? "") || a.name.localeCompare(b.name));
+    }
+    return map;
+  }, [products]);
+
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const filledIds = Object.keys(quantities).filter((id) => productById.has(id) && (quantities[id] ?? "").trim() !== "");
+
+  function setQuantity(productId: string, value: string) {
+    setQuantities((prev) => ({ ...prev, [productId]: value }));
+  }
 
   async function downloadTemplate() {
     const workbook = new ExcelJS.Workbook();
@@ -108,7 +109,7 @@ export default function NewOrderPage() {
 
       const productByName = new Map(products.map((p) => [p.name.trim().toLowerCase(), p]));
       const errors: string[] = [];
-      const rows: { productId: string; quantity: number }[] = [];
+      const next: Record<string, string> = {};
 
       sheet.eachRow((row, rowNumber) => {
         if (rowNumber === 1) return;
@@ -128,11 +129,13 @@ export default function NewOrderPage() {
           return;
         }
 
-        rows.push({ productId: product.id, quantity });
+        next[product.id] = String(quantity);
       });
 
-      if (rows.length > 0) replace(rows);
-      setImportResult({ updated: rows.length, errors });
+      const updated = Object.keys(next).length;
+      // Giữ đúng nghĩa cũ "thay thế toàn bộ": file có dòng hợp lệ thì SL đang gõ trên form bị thay hết.
+      if (updated > 0) setQuantities(next);
+      setImportResult({ updated, errors });
     } catch {
       setImportResult({ updated: 0, errors: ["Đọc file thất bại. Vui lòng kiểm tra định dạng file."] });
     } finally {
@@ -142,23 +145,33 @@ export default function NewOrderPage() {
 
   async function exportData() {
     setExcelMenuOpen(false);
-    const rows = items.filter((it) => it.productId);
-    const columns: ExcelColumn<FormValues["items"][number]>[] = [
-      { header: "Tên hàng hoá", value: (it) => products.find((p) => p.id === it.productId)?.name ?? "-" },
-      { header: "Số lượng", value: (it) => it.quantity },
-      { header: "ĐVT", value: (it) => productUnitLabel(it.productId) },
+    const rows = filledIds.map((id) => ({ product: productById.get(id)!, quantity: quantities[id] }));
+    const columns: ExcelColumn<(typeof rows)[number]>[] = [
+      { header: "Tên hàng hoá", value: (r) => r.product.name },
+      { header: "Số lượng", value: (r) => parseQuantityInput(r.quantity) ?? "" },
+      { header: "ĐVT", value: (r) => r.product.unit?.name ?? "-" },
     ];
     await exportRowsToExcel("Đơn hàng", columns, rows, "don-hang.xlsx");
   }
 
-  function productUnitLabel(productId: string) {
-    return products.find((p) => p.id === productId)?.unit?.name ?? "-";
-  }
-
-  function onSubmit(values: FormValues) {
+  function handleSubmit() {
     setError(null);
+    const items: { productId: string; quantity: number }[] = [];
+    for (const id of filledIds) {
+      const quantity = parseQuantityInput(quantities[id]);
+      if (quantity == null || !Number.isFinite(quantity) || quantity < 0) {
+        setError(`Số lượng của "${productById.get(id)?.name}" không hợp lệ`);
+        return;
+      }
+      if (quantity > 0) items.push({ productId: id, quantity });
+    }
+    if (items.length === 0) {
+      setError("Cần ít nhất 1 hàng hoá có số lượng lớn hơn 0");
+      return;
+    }
+
     createOrder.mutate(
-      values,
+      { note: note || undefined, items },
       {
         onSuccess: (order) => router.replace(`/orders/${order.id}`),
         onError: (err) => setError(err instanceof ApiError ? err.message : "Tạo đơn hàng thất bại"),
@@ -168,120 +181,80 @@ export default function NewOrderPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-800">Tạo đơn hàng</h1>
-        <p className="text-sm text-slate-500">Đơn hàng nội bộ, gắn với tài khoản của bạn.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-800">Tạo đơn hàng</h1>
+          <p className="text-sm text-slate-500">Đơn hàng nội bộ, gắn với tài khoản của bạn. Gõ số lượng vào hàng cần đặt, ô trống là không đặt.</p>
+        </div>
+        <div className="relative" ref={excelMenuRef}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setExcelMenuOpen((o) => !o)}>
+            Nhập & xuất excel
+            <ChevronDown size={14} />
+          </Button>
+          {excelMenuOpen && (
+            <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  setExcelMenuOpen(false);
+                  setImportResult(null);
+                  setImportOpen(true);
+                }}
+                className="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Nhập dữ liệu
+              </button>
+              <button type="button" onClick={exportData} className="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                Xuất dữ liệu
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-        <Card>
-          <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-slate-600">Tài khoản</label>
-              <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">
-                {currentUser?.name ?? "-"}
-              </div>
+      <Card>
+        <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-slate-600">Tài khoản</label>
+            <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">
+              {currentUser?.name ?? "-"}
             </div>
+          </div>
+          <div className="flex flex-col gap-1 md:col-span-2">
+            <label className="text-sm font-medium text-slate-600">Ghi chú</label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú đơn hàng (không bắt buộc)" />
+          </div>
+        </CardBody>
+      </Card>
 
-            <div className="flex flex-col gap-1 md:col-span-2">
-              <label className="text-sm font-medium text-slate-600">Ghi chú</label>
-              <Input {...register("note")} placeholder="Ghi chú đơn hàng (không bắt buộc)" />
-            </div>
-          </CardBody>
-        </Card>
+      {PRODUCT_TYPE_GROUPS.filter((group) => (productsByType.get(group.key)?.length ?? 0) > 0).map((group) => (
+        <ProductQuantityTable
+          key={group.key}
+          title={group.label}
+          products={productsByType.get(group.key) ?? []}
+          quantities={quantities}
+          onQuantityChange={setQuantity}
+        />
+      ))}
+      {products.length === 0 && (
+        <p className="text-sm text-slate-400">{productsLoading ? "Đang tải danh sách hàng hoá..." : "Chưa có hàng hoá nào đặt được."}</p>
+      )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Hàng hoá</CardTitle>
-            <div className="flex items-center gap-2">
-              <div className="relative" ref={excelMenuRef}>
-                <Button type="button" variant="secondary" size="sm" onClick={() => setExcelMenuOpen((o) => !o)}>
-                  Nhập & xuất excel
-                  <ChevronDown size={14} />
-                </Button>
-                {excelMenuOpen && (
-                  <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExcelMenuOpen(false);
-                        setImportResult(null);
-                        setImportOpen(true);
-                      }}
-                      className="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                    >
-                      Nhập dữ liệu
-                    </button>
-                    <button type="button" onClick={exportData} className="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
-                      Xuất dữ liệu
-                    </button>
-                  </div>
-                )}
-              </div>
-              <Button type="button" variant="secondary" size="sm" onClick={() => append({ productId: "", quantity: 1 })}>
-                <Plus size={14} />
-                Thêm dòng
-              </Button>
-            </div>
-          </CardHeader>
-          <CardBody className="flex flex-col gap-3">
-            {fields.map((field, index) => (
-              <div key={field.id} className="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_140px_120px_40px]">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-slate-500">Hàng hoá</label>
-                  <Select {...register(`items.${index}.productId` as const)}>
-                    <option value="">Chọn hàng hoá</option>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-slate-500">Số lượng</label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-slate-500">Đơn vị</label>
-                  <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">
-                    {productUnitLabel(items[index]?.productId)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => remove(index)}
-                  disabled={fields.length <= 1}
-                  className="mb-1 rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-            {errors.items?.message && <p className="text-xs text-red-600">{errors.items.message}</p>}
-          </CardBody>
-        </Card>
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        <div className="flex justify-end gap-2">
-          <Button type="submit" disabled={createOrder.isPending}>
-            {createOrder.isPending ? "Đang lưu..." : "Tạo đơn hàng"}
-          </Button>
-        </div>
-      </form>
+      <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-end gap-3 border-t border-slate-200 bg-white/95 px-1 py-3 backdrop-blur">
+        <span className="text-sm text-slate-600">Đã chọn {filledIds.length} hàng</span>
+        <Button type="button" onClick={handleSubmit} disabled={createOrder.isPending}>
+          {createOrder.isPending ? "Đang lưu..." : "Tạo đơn hàng"}
+        </Button>
+      </div>
 
       {importOpen && (
         <Modal title="Nhập hàng hoá từ Excel" onClose={() => setImportOpen(false)}>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-slate-600">
               Chọn file Excel theo đúng thứ tự cột trong file mẫu: Tên hàng hoá*, Số lượng* (cột có dấu * là bắt buộc phải
-              điền). Dữ liệu nhập vào sẽ thay thế toàn bộ danh sách hàng hoá hiện có trên form.
+              điền). Số lượng trong file sẽ thay thế toàn bộ số lượng đang gõ trên form.
             </p>
             <Button type="button" variant="secondary" size="sm" className="self-start" onClick={downloadTemplate}>
               <Download size={14} />

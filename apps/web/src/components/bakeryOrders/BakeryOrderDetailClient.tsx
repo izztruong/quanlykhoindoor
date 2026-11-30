@@ -24,12 +24,23 @@ const STEPS = [
 ] as const;
 type StepKey = (typeof STEPS)[number]["key"];
 
-/** Bước đang chờ nhập ở từng trạng thái, và cột của bước trước để điền sẵn. */
-const ACTIVE_STEP: Partial<Record<BakeryOrder["status"], { column: StepKey; prefillFrom: StepKey }>> = {
-  ORDERED: { column: "confirmedQty", prefillFrom: "orderedQty" },
-  CONFIRMED: { column: "pickedUpQty", prefillFrom: "confirmedQty" },
-  IN_TRANSIT: { column: "receivedQty", prefillFrom: "pickedUpQty" },
-};
+/** Đơn không vận chuyển không có cột "VC lấy" — ẩn hẳn, để SL nhận được so với SL tiệm bánh XN. */
+const visibleSteps = (order: BakeryOrder) => (order.needsDelivery ? STEPS : STEPS.filter((s) => s.key !== "pickedUpQty"));
+
+/**
+ * Bước đang chờ nhập, và cột của bước trước để điền sẵn. Đơn không vận chuyển chờ quán nhận ngay từ
+ * CONFIRMED — server chốt lại y như vậy.
+ */
+function activeStep(order: BakeryOrder): { column: StepKey; prefillFrom: StepKey } | undefined {
+  if (order.status === "ORDERED") return { column: "confirmedQty", prefillFrom: "orderedQty" };
+  if (order.status === "CONFIRMED") {
+    return order.needsDelivery
+      ? { column: "pickedUpQty", prefillFrom: "confirmedQty" }
+      : { column: "receivedQty", prefillFrom: "confirmedQty" };
+  }
+  if (order.status === "IN_TRANSIT") return { column: "receivedQty", prefillFrom: "pickedUpQty" };
+  return undefined;
+}
 
 const num = (v: string | number | null | undefined) => (v == null ? null : Number(v));
 const parseQty = (v: string) => (v.trim() === "" ? NaN : Number(v.replace(",", ".")));
@@ -51,24 +62,28 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [receivedAt, setReceivedAt] = useState("");
   const [editingReceived, setEditingReceived] = useState(false);
+  // Ô "Cần vận chuyển" ở bước tiệm bánh xác nhận — mặc định bật, đúng luồng 4 bước cũ.
+  const [needsDelivery, setNeedsDelivery] = useState(true);
   const [error, setError] = useState("");
 
   if (isLoading || !order) return <p className="text-slate-400">Đang tải...</p>;
 
   const items = order.items ?? [];
+  const steps = visibleSteps(order);
   const isBakerySide = scopeAll || user?.id === order.supplier.bakeryUserId;
   const isShopSide = scopeAll || user?.id === order.shopUserId;
+  const waitingStep = activeStep(order);
 
   // Ai được nhập ở bước đang chờ. Server chốt lại y như vậy — đây chỉ để ẩn nút.
   const canActNow =
-    (order.status === "ORDERED" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide) ||
-    (order.status === "CONFIRMED" && can("BAKERY_ORDERS", "PICKUP")) ||
-    (order.status === "IN_TRANSIT" && can("BAKERY_ORDERS", "RECEIVE") && isShopSide);
+    (waitingStep?.column === "confirmedQty" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide) ||
+    (waitingStep?.column === "pickedUpQty" && can("BAKERY_ORDERS", "PICKUP")) ||
+    (waitingStep?.column === "receivedQty" && can("BAKERY_ORDERS", "RECEIVE") && isShopSide);
   const canCancel = order.status === "ORDERED" && can("BAKERY_ORDERS", "CANCEL") && isShopSide;
   const canReject = order.status === "ORDERED" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide;
   const canEditReceived = order.status === "COMPLETED" && can("BAKERY_ORDERS", "EDIT");
 
-  const active = editingReceived ? { column: "receivedQty" as StepKey, prefillFrom: "receivedQty" as StepKey } : ACTIVE_STEP[order.status];
+  const active = editingReceived ? { column: "receivedQty" as StepKey, prefillFrom: "receivedQty" as StepKey } : waitingStep;
   const inputColumn = canActNow || editingReceived ? active?.column : undefined;
   const values: Record<string, string> =
     draft ?? Object.fromEntries(items.map((it) => [it.productId, String(num(it[active?.prefillFrom ?? "orderedQty"]) ?? "")]));
@@ -88,6 +103,7 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
     setDraft(null);
     setReceivedAt("");
     setEditingReceived(false);
+    setNeedsDelivery(true);
     setError("");
   };
 
@@ -115,11 +131,11 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
           onError,
         },
       );
-    } else if (order!.status === "ORDERED") {
-      actions.confirm.mutate(stepItems, { onSuccess: reset, onError });
-    } else if (order!.status === "CONFIRMED") {
+    } else if (active?.column === "confirmedQty") {
+      actions.confirm.mutate({ items: stepItems, needsDelivery }, { onSuccess: reset, onError });
+    } else if (active?.column === "pickedUpQty") {
       actions.pickUp.mutate(stepItems, { onSuccess: reset, onError });
-    } else if (order!.status === "IN_TRANSIT") {
+    } else if (active?.column === "receivedQty") {
       actions.receive.mutate(
         { items: stepItems, receivedAt: new Date(effectiveReceivedAt).toISOString() },
         {
@@ -135,9 +151,9 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
 
   const submitLabel = editingReceived
     ? "Lưu số lượng nhận"
-    : order.status === "ORDERED"
+    : active?.column === "confirmedQty"
       ? "Xác nhận đơn"
-      : order.status === "CONFIRMED"
+      : active?.column === "pickedUpQty"
         ? "Xác nhận đã lấy hàng"
         : "Xác nhận đã nhận hàng";
 
@@ -151,8 +167,8 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
   /** Ô lệch với bước liền trước thì tô màu — lệch ở đâu là thấy ngay ở đó. */
   function differsFromPrevious(it: BakeryOrderItem, stepIndex: number) {
     if (stepIndex === 0) return false;
-    const current = num(it[STEPS[stepIndex].key]);
-    const previous = num(it[STEPS[stepIndex - 1].key]);
+    const current = num(it[steps[stepIndex].key]);
+    const previous = num(it[steps[stepIndex - 1].key]);
     return current != null && previous != null && current !== previous;
   }
 
@@ -212,12 +228,12 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
                 <tr className="text-left text-xs font-medium uppercase text-slate-500">
                   <th className="border border-slate-200 px-4 py-2">Bánh</th>
                   <th className="border border-slate-200 px-4 py-2">ĐVT</th>
-                  {STEPS.map((step) => (
+                  {steps.map((step) => (
                     <th key={step.key} className={cn("w-28 border border-slate-200 px-4 py-2 text-right", step.key === inputColumn && "bg-indigo-50")}>
                       {step.label}
                     </th>
                   ))}
-                  <th className="border border-slate-200 px-4 py-2 text-right">Hao hụt VC</th>
+                  {order.needsDelivery && <th className="border border-slate-200 px-4 py-2 text-right">Hao hụt VC</th>}
                   <th className="border border-slate-200 px-4 py-2">Ghi chú</th>
                 </tr>
               </thead>
@@ -228,7 +244,7 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
                     <tr key={it.id}>
                       <td className="border border-slate-200 px-4 py-2">{it.product.name}</td>
                       <td className="border border-slate-200 px-4 py-2">{it.product.unit?.name ?? "-"}</td>
-                      {STEPS.map((step, stepIndex) =>
+                      {steps.map((step, stepIndex) =>
                         step.key === inputColumn ? (
                           <td key={step.key} className="border border-slate-200 bg-indigo-50 px-2 py-1">
                             <Input
@@ -250,9 +266,11 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
                           </td>
                         ),
                       )}
-                      <td className={cn("border border-slate-200 px-4 py-2 text-right", loss && loss > 0 && "font-medium text-red-600")}>
-                        {loss == null ? "—" : formatNumber(loss)}
-                      </td>
+                      {order.needsDelivery && (
+                        <td className={cn("border border-slate-200 px-4 py-2 text-right", loss && loss > 0 && "font-medium text-red-600")}>
+                          {loss == null ? "—" : formatNumber(loss)}
+                        </td>
+                      )}
                       <td className="border border-slate-200 px-4 py-2">{it.note || "-"}</td>
                     </tr>
                   );
@@ -261,14 +279,16 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
                   <td className="border border-slate-200 px-4 py-2" colSpan={2}>
                     Tổng
                   </td>
-                  {STEPS.map((step) => (
+                  {steps.map((step) => (
                     <td key={step.key} className="border border-slate-200 px-4 py-2 text-right">
                       {items.some((it) => it[step.key] != null) ? formatNumber(total(step.key)) : "—"}
                     </td>
                   ))}
-                  <td className={cn("border border-slate-200 px-4 py-2 text-right", transitLoss > 0 && "text-red-600")}>
-                    {order.status === "COMPLETED" ? formatNumber(transitLoss) : "—"}
-                  </td>
+                  {order.needsDelivery && (
+                    <td className={cn("border border-slate-200 px-4 py-2 text-right", transitLoss > 0 && "text-red-600")}>
+                      {order.status === "COMPLETED" ? formatNumber(transitLoss) : "—"}
+                    </td>
+                  )}
                   <td className="border border-slate-200 px-4 py-2" />
                 </tr>
               </tbody>
@@ -287,6 +307,22 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
           )}
           {inputColumn && (
             <CardBody className="flex flex-wrap items-end justify-end gap-3 border-t border-slate-200">
+              {inputColumn === "confirmedQty" && (
+                <label className="mr-auto flex max-w-md items-start gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={needsDelivery}
+                    onChange={(e) => setNeedsDelivery(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                  />
+                  <span>
+                    <span className="font-medium">Cần vận chuyển</span>
+                    <span className="block text-xs text-slate-500">
+                      Bỏ tích nếu quán tự qua lấy hoặc tiệm bánh tự giao — đơn bỏ qua bước vận chuyển, quán nhận hàng luôn.
+                    </span>
+                  </span>
+                </label>
+              )}
               {showReceivedAt && (
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium text-slate-500">Thời gian nhận</label>
@@ -317,7 +353,14 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
           <CardBody className="flex flex-col gap-3 text-sm">
             <StepLine label="Quán đặt" who={order.createdBy?.name} at={order.createdAt} />
             <StepLine label="Tiệm bánh xác nhận" who={order.confirmedBy?.name} at={order.confirmedAt} />
-            <StepLine label="Vận chuyển lấy hàng" who={order.pickedUpBy?.name} at={order.pickedUpAt} />
+            {order.needsDelivery ? (
+              <StepLine label="Vận chuyển lấy hàng" who={order.pickedUpBy?.name} at={order.pickedUpAt} />
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                <span className="text-slate-500">Vận chuyển</span>
+                <span className="font-medium text-slate-800">Không cần — quán nhận trực tiếp</span>
+              </div>
+            )}
             <StepLine label="Quán nhận hàng" who={order.receivedBy?.name} at={order.receivedAt} />
             {order.status === "CANCELLED" && <StepLine label="Huỷ / từ chối" who={order.cancelledBy?.name} at={order.cancelledAt} />}
             {order.stockImport && (

@@ -62,7 +62,8 @@ export function useBakeryOrderAction(id: string) {
   };
   return {
     confirm: useMutation({
-      mutationFn: (items: BakeryOrderStepItems) => api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, { items }),
+      mutationFn: (data: { items: BakeryOrderStepItems; needsDelivery: boolean }) =>
+        api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, data),
       onSuccess,
     }),
     reject: useMutation({ mutationFn: () => api.post<BakeryOrder>(`/bakery-orders/${id}/reject`), onSuccess }),

@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-11-26
+Cập nhật: 2026-11-30
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -47,7 +47,17 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Nhập doanh số POS: tách topping gọi thêm khỏi tên món — CHỈ ở `dev`, CHƯA bấm thử trên trình duyệt
+### Tạo đơn hàng + Đặt bánh bày sẵn mọi hàng như phiếu kiểm (web + app) — ĐÃ lên `staging` + `main` (30/11), ĐÃ bấm thử web (headless), CHƯA OTA
+Đơn hàng chia bảng theo loại, Order bánh một bảng; mỗi bảng có ô tìm riêng (không dấu). Server/payload không đổi.
+Đã kiểm: typecheck 3 app, lint + build web, `expo export`; Playwright trên `kho_dev_copy` tạo được đơn 2 hàng ở 2 loại (SL "2,5")
+và order bánh có ghi chú dòng, SL gõ sai báo đúng tên hàng. Đã dọn. Nhập/xuất Excel đơn hàng chưa bấm thử. Mobile cần OTA.
+
+### Order bánh: tiệm bánh chọn "Cần vận chuyển" lúc xác nhận — ĐÃ lên `staging` + `main` (30/11), có migration, CHƯA OTA
+Bỏ tích thì đơn đi CONFIRMED → quán nhận luôn (vẫn sinh phiếu nhập kho); app cũ không gửi trường = có vận chuyển. Có migration.
+Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng; curl trên
+`kho_dev_copy` (không VC: pickup 409, nhận → phiếu nhập đúng SL/giá, nhận lần 2 409; không gửi trường → luồng 4 bước cũ). Đã dọn. Mobile cần OTA.
+
+### Nhập doanh số POS: tách topping gọi thêm khỏi tên món — ĐÃ lên `main`, CHƯA bấm thử trên trình duyệt
 POS ghi `Non ngàn (Kem Mặn (1))`; trước đây tên gộp không có ánh xạ nên CẢ FILE không nhập được dòng nào. Giờ tách ở
 `lib/posToppings.ts` thành món gốc + topping (tên POS riêng, tự khai "bỏ qua" nếu là đồ pha sẵn); SL topping lấy nguyên
 số trong ngoặc. Tên có size `(L)` cố ý không tách. Server không đổi. Đã kiểm: typecheck + lint web; parse file thật
@@ -61,7 +71,7 @@ Không tính vào Check Cost (như Dụng cụ/Khác). Có migration; web + mobi
 **26/11 đã nạp prod** 130 NVL (`NVLBANH01–49` → Tiệm bánh; `NVLBEP…` → Bếp nóng TS + MD; Bột mì 11/13, Trứng gà dùng mã
 bánh gán cả 3; Táo dùng `NL83` có sẵn), 12 nhóm, 2 đơn vị, 6 NCC, 52 giá NCC; giá vốn = giá file ÷ 1,08, VAT trống.
 
-### Phiếu nhập kho: lọc theo NCC (web + app) + ô chọn hàng gõ tìm được (web) — CHỈ ở `dev`, CHƯA bấm thử
+### Phiếu nhập kho: lọc theo NCC (web + app) + ô chọn hàng gõ tìm được (web) — ĐÃ lên `main`, CHƯA bấm thử
 Ô tìm là component chung `ui/SearchSelect` (không dấu, theo từ, ↑/↓/Enter). Đã kiểm: typecheck 3 app, lint, build web,
 `expo export`; curl `?supplierId=` trên `kho_dev_copy` khớp SQL, tài khoản quán chỉ ra phiếu kho mình. Mobile cần OTA.
 

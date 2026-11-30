@@ -748,6 +748,8 @@ export interface BakeryOrder {
   supplier: { id: string; code: string; name: string; bakeryUserId?: string | null };
   /** Ngày trần "YYYY-MM-DD…" — đọc bằng formatDateOnly, không đổi múi giờ. */
   deliveryOn: string;
+  /** Tiệm bánh chọn lúc xác nhận. false = bỏ bước vận chuyển, quán nhận thẳng từ CONFIRMED. */
+  needsDelivery: boolean;
   note?: string | null;
   createdAt: string;
   createdBy?: { id: string; name: string } | null;

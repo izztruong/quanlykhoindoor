@@ -61,7 +61,16 @@ export default function BakeryOrdersPage() {
       { header: "Quán", accessorFn: (row) => row.shopUser?.name ?? "-", id: "shopUser" },
       { header: "Tiệm bánh", accessorFn: (row) => row.supplier?.name ?? "-", id: "supplier" },
       { header: "Số loại bánh", accessorFn: (row) => row._count?.items ?? 0, id: "itemCount" },
-      { header: "Trạng thái", id: "status", cell: ({ row }) => <BakeryOrderStatusBadge status={row.original.status} /> },
+      {
+        header: "Trạng thái",
+        id: "status",
+        cell: ({ row }) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BakeryOrderStatusBadge status={row.original.status} />
+            {!row.original.needsDelivery && <span className="text-xs text-slate-500">Không VC</span>}
+          </div>
+        ),
+      },
       {
         header: "Thao tác",
         id: "actions",

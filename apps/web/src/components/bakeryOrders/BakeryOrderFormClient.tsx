@@ -4,21 +4,15 @@ import { BackToListLink } from "@/components/ui/BackToListLink";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { ProductQuantityTable, parseQuantityInput } from "@/components/ui/ProductQuantityTable";
 import { Select } from "@/components/ui/Select";
 import { useBakeryOrderOptions, useCreateBakeryOrder } from "@/hooks/useBakeryOrders";
 import { useUserOptions } from "@/hooks/useUsers";
 import { ApiError } from "@/lib/api-client";
 import { todayForDateInput } from "@/lib/dateRange";
 import { useCan } from "@/lib/permissions";
-import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-interface Row {
-  productId: string;
-  orderedQty: string;
-  note: string;
-}
 
 export function BakeryOrderFormClient() {
   const router = useRouter();
@@ -35,27 +29,30 @@ export function BakeryOrderFormClient() {
   const [supplierId, setSupplierId] = useState("");
   const [deliveryOn, setDeliveryOn] = useState(todayForDateInput());
   const [note, setNote] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  // SL và ghi chú theo productId — bày sẵn mọi bánh của tiệm, ô SL trống = không đặt.
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [lineNotes, setLineNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
 
   const bakery = options?.bakeries.find((b) => b.supplierId === supplierId);
   const products = bakery?.products ?? [];
-  const chosen = new Set(rows.map((r) => r.productId));
+  const filledProducts = products.filter((p) => (quantities[p.id] ?? "").trim() !== "");
+
+  function clearLines() {
+    setQuantities({});
+    setLineNotes({});
+  }
 
   function changeShop(value: string) {
     // Danh sách bánh đặt được phụ thuộc quán, nên đổi quán là phải chọn lại từ đầu.
     setShopUserId(value);
     setSupplierId("");
-    setRows([]);
+    clearLines();
   }
 
   function changeBakery(value: string) {
     setSupplierId(value);
-    setRows([]);
-  }
-
-  function updateRow(index: number, patch: Partial<Row>) {
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+    clearLines();
   }
 
   function handleSubmit() {
@@ -63,10 +60,14 @@ export function BakeryOrderFormClient() {
     if (!ordersForSelf && !shopUserId) return setError("Chọn quán đặt");
     if (!supplierId) return setError("Chọn tiệm bánh");
     if (!deliveryOn) return setError("Chọn ngày cần giao");
-    const items = rows.filter((r) => r.productId);
-    if (items.length === 0) return setError("Thêm ít nhất 1 loại bánh");
-    const invalid = items.find((r) => !(Number(r.orderedQty.replace(",", ".")) > 0));
-    if (invalid) return setError("Số lượng đặt phải lớn hơn 0 ở mọi dòng");
+
+    const items: { productId: string; orderedQty: number; note?: string }[] = [];
+    for (const p of filledProducts) {
+      const qty = parseQuantityInput(quantities[p.id]);
+      if (qty == null || !Number.isFinite(qty) || qty < 0) return setError(`Số lượng đặt của "${p.name}" không hợp lệ`);
+      if (qty > 0) items.push({ productId: p.id, orderedQty: qty, note: lineNotes[p.id]?.trim() || undefined });
+    }
+    if (items.length === 0) return setError("Cần ít nhất 1 loại bánh có số lượng lớn hơn 0");
 
     createOrder.mutate(
       {
@@ -74,7 +75,7 @@ export function BakeryOrderFormClient() {
         supplierId,
         deliveryOn,
         note: note || undefined,
-        items: items.map((r) => ({ productId: r.productId, orderedQty: Number(r.orderedQty.replace(",", ".")), note: r.note || undefined })),
+        items,
       },
       {
         onSuccess: (order) => router.push(`/bakery-orders/${order.id}`),
@@ -132,82 +133,33 @@ export function BakeryOrderFormClient() {
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader className="flex items-center justify-between">
-          <CardTitle>Bánh đặt</CardTitle>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={!bakery || rows.length >= products.length}
-            onClick={() => setRows((prev) => [...prev, { productId: "", orderedQty: "", note: "" }])}
-          >
-            Thêm dòng
-          </Button>
-        </CardHeader>
-        <CardBody className="overflow-x-auto p-0">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-xs font-medium uppercase text-slate-500">
-                <th className="border border-slate-200 px-4 py-2">Bánh</th>
-                <th className="w-32 border border-slate-200 px-4 py-2">SL đặt</th>
-                <th className="border border-slate-200 px-4 py-2">Ghi chú</th>
-                <th className="w-12 border border-slate-200 px-4 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => {
-                const unit = products.find((p) => p.id === row.productId)?.unit?.name;
-                return (
-                  <tr key={index}>
-                    <td className="border border-slate-200 px-4 py-2">
-                      <Select value={row.productId} onChange={(e) => updateRow(index, { productId: e.target.value })}>
-                        <option value="">Chọn bánh</option>
-                        {products
-                          .filter((p) => p.id === row.productId || !chosen.has(p.id))
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                      </Select>
-                    </td>
-                    <td className="border border-slate-200 px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <Input inputMode="decimal" value={row.orderedQty} onChange={(e) => updateRow(index, { orderedQty: e.target.value })} />
-                        {unit && <span className="text-xs text-slate-500">{unit}</span>}
-                      </div>
-                    </td>
-                    <td className="border border-slate-200 px-4 py-2">
-                      <Input value={row.note} onChange={(e) => updateRow(index, { note: e.target.value })} />
-                    </td>
-                    <td className="border border-slate-200 px-4 py-2">
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}>
-                        <Trash2 size={14} />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {rows.length === 0 && (
-                <tr>
-                  <td className="border border-slate-200 px-4 py-3 text-slate-400" colSpan={4}>
-                    {bakery
-                      ? products.length === 0
-                        ? "Tiệm bánh này chưa có bánh nào quán đặt được (cần khai giá ở bảng giá NCC)."
-                        : "Bấm “Thêm dòng” để chọn bánh."
-                      : "Chọn tiệm bánh trước."}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </CardBody>
-      </Card>
+      {bakery ? (
+        // key theo tiệm bánh: đổi tiệm thì ô tìm trong bảng cũng xoá theo.
+        <ProductQuantityTable
+          key={bakery.supplierId}
+          title="Bánh đặt"
+          products={products}
+          quantities={quantities}
+          onQuantityChange={(id, value) => setQuantities((prev) => ({ ...prev, [id]: value }))}
+          notes={lineNotes}
+          onNoteChange={(id, value) => setLineNotes((prev) => ({ ...prev, [id]: value }))}
+          emptyMessage="Tiệm bánh này chưa có bánh nào quán đặt được (cần khai giá ở bảng giá NCC)."
+        />
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Bánh đặt</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <p className="text-sm text-slate-400">Chọn tiệm bánh trước.</p>
+          </CardBody>
+        </Card>
+      )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        {bakery && <span className="mr-1 text-sm text-slate-600">Đã chọn {filledProducts.length} loại bánh</span>}
         <BackToListLink href="/bakery-orders">
           <Button type="button" variant="secondary">
             Huỷ

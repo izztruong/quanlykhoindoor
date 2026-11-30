@@ -1,28 +1,19 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text } from "react-native";
 import { Button } from "@/components/ui/Button";
-import { Card, CardBody } from "@/components/ui/Card";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { DateTimeField } from "@/components/ui/DateTimeField";
 import { Input } from "@/components/ui/Input";
+import { ProductQuantityList, parseQuantityInput } from "@/components/ui/ProductQuantityList";
 import { Screen } from "@/components/ui/Screen";
 import { Select } from "@/components/ui/Select";
 import { useBakeryOrderOptions, useCreateBakeryOrder } from "@/hooks/useBakeryOrders";
 import { useUserOptions } from "@/hooks/useUsers";
-import { parseQty } from "@/lib/bakeryOrder";
 import { dateOnlyToDate, dateToDateOnly } from "@/lib/dateOnly";
 import { todayDateKey } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, spacing } from "@/lib/theme";
-
-interface Row {
-  productId: string;
-  orderedQty: string;
-  note: string;
-}
-
-const EMPTY_ROW: Row = { productId: "", orderedQty: "", note: "" };
 
 /** Đặt bánh — bản mobile của BakeryOrderFormClient bên web. */
 export default function NewBakeryOrderScreen() {
@@ -43,36 +34,43 @@ export default function NewBakeryOrderScreen() {
   const [supplierId, setSupplierId] = useState("");
   const [deliveryOn, setDeliveryOn] = useState(todayDateKey());
   const [note, setNote] = useState("");
-  const [rows, setRows] = useState<Row[]>([EMPTY_ROW]);
+  // SL và ghi chú theo productId — bày sẵn mọi bánh của tiệm, ô SL trống = không đặt.
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [lineNotes, setLineNotes] = useState<Record<string, string>>({});
 
   const bakery = options?.bakeries.find((b) => b.supplierId === supplierId);
   const products = bakery?.products ?? [];
-  const chosen = new Set(rows.map((r) => r.productId).filter(Boolean));
-  const productOptions = products.map((p) => ({ value: p.id, label: p.name, sublabel: p.code }));
+  const filledProducts = products.filter((p) => (quantities[p.id] ?? "").trim() !== "");
+
+  function clearLines() {
+    setQuantities({});
+    setLineNotes({});
+  }
 
   function changeShop(value: string) {
     // Danh sách bánh đặt được phụ thuộc quán, nên đổi quán là phải chọn lại từ đầu.
     setShopUserId(value);
     setSupplierId("");
-    setRows([EMPTY_ROW]);
+    clearLines();
   }
 
   function changeBakery(value: string) {
     setSupplierId(value);
-    setRows([EMPTY_ROW]);
-  }
-
-  function update(index: number, patch: Partial<Row>) {
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+    clearLines();
   }
 
   function submit() {
     const fail = (message: string) => Alert.alert("Thiếu thông tin", message);
     if (!ordersForSelf && !shopUserId) return fail("Chọn quán đặt.");
     if (!supplierId) return fail("Chọn tiệm bánh.");
-    const items = rows.filter((r) => r.productId);
-    if (items.length === 0) return fail("Thêm ít nhất 1 loại bánh.");
-    if (items.some((r) => !(parseQty(r.orderedQty) > 0))) return fail("Số lượng đặt phải lớn hơn 0 ở mọi dòng.");
+
+    const items: { productId: string; orderedQty: number; note?: string }[] = [];
+    for (const p of filledProducts) {
+      const qty = parseQuantityInput(quantities[p.id]);
+      if (qty == null || !Number.isFinite(qty) || qty < 0) return fail(`Số lượng đặt của "${p.name}" không hợp lệ.`);
+      if (qty > 0) items.push({ productId: p.id, orderedQty: qty, note: lineNotes[p.id]?.trim() || undefined });
+    }
+    if (items.length === 0) return fail("Cần ít nhất 1 loại bánh có số lượng lớn hơn 0.");
 
     createOrder.mutate(
       {
@@ -80,11 +78,7 @@ export default function NewBakeryOrderScreen() {
         supplierId,
         deliveryOn,
         note: note.trim() || undefined,
-        items: items.map((r) => ({
-          productId: r.productId,
-          orderedQty: parseQty(r.orderedQty),
-          note: r.note.trim() || undefined,
-        })),
+        items,
       },
       { onSuccess: (order) => router.replace(`/bakery-orders/${order.id}`) },
     );
@@ -136,55 +130,27 @@ export default function NewBakeryOrderScreen() {
           </CardBody>
         </Card>
 
-        {bakery
-          ? rows.map((row, index) => {
-              const unit = products.find((p) => p.id === row.productId)?.unit?.name;
-              return (
-                <Card key={index}>
-                  <CardBody style={styles.rowCard}>
-                    <View style={styles.rowHeader}>
-                      <Text style={styles.rowIndex}>Bánh {index + 1}</Text>
-                      {rows.length > 1 ? (
-                        <Pressable
-                          onPress={() => setRows((prev) => prev.filter((_, i) => i !== index))}
-                          hitSlop={8}
-                          accessibilityLabel="Xoá dòng"
-                        >
-                          <Ionicons name="close-circle" size={22} color={colors.danger} />
-                        </Pressable>
-                      ) : null}
-                    </View>
-                    <Select
-                      label="Bánh"
-                      required
-                      value={row.productId}
-                      onChange={(productId) => update(index, { productId })}
-                      options={productOptions.filter((o) => o.value === row.productId || !chosen.has(o.value))}
-                    />
-                    <Input
-                      label={unit ? `SL đặt (${unit})` : "SL đặt"}
-                      required
-                      keyboardType="decimal-pad"
-                      value={row.orderedQty}
-                      onChangeText={(orderedQty) => update(index, { orderedQty })}
-                    />
-                    <Input label="Ghi chú dòng" value={row.note} onChangeText={(value) => update(index, { note: value })} />
-                  </CardBody>
-                </Card>
-              );
-            })
-          : null}
-
-        {bakery ? (
-          <Button
-            title="Thêm bánh"
-            variant="secondary"
-            fullWidth
-            disabled={rows.length >= products.length}
-            icon={<Ionicons name="add" size={18} color={colors.text} />}
-            onPress={() => setRows((prev) => [...prev, EMPTY_ROW])}
-          />
+        {bakery && products.length > 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Bánh đặt</CardTitle>
+              <Text style={styles.muted}>
+                {filledProducts.length > 0 ? `Đã nhập ${filledProducts.length}/${products.length}` : `${products.length} loại`}
+              </Text>
+            </CardHeader>
+            {/* key theo tiệm bánh: đổi tiệm thì ô tìm cũng xoá theo. */}
+            <ProductQuantityList
+              key={bakery.supplierId}
+              products={products}
+              quantities={quantities}
+              onQuantityChange={(id, value) => setQuantities((prev) => ({ ...prev, [id]: value }))}
+              notes={lineNotes}
+              onNoteChange={(id, value) => setLineNotes((prev) => ({ ...prev, [id]: value }))}
+            />
+          </Card>
         ) : null}
+
+        {bakery ? <Text style={styles.summary}>Đã chọn {filledProducts.length} loại bánh</Text> : null}
         <Button title="Đặt bánh" fullWidth loading={createOrder.isPending} onPress={submit} />
       </Screen>
     </>
@@ -193,8 +159,7 @@ export default function NewBakeryOrderScreen() {
 
 const styles = StyleSheet.create({
   headerCard: { gap: spacing.lg, paddingTop: spacing.lg },
-  rowCard: { gap: spacing.md, paddingTop: spacing.lg },
-  rowHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  rowIndex: { fontSize: fontSize.sm, fontWeight: "700", color: colors.textMuted },
+  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  summary: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: "center" },
   warn: { fontSize: fontSize.xs, color: colors.warning },
 });
