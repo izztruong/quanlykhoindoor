@@ -91,6 +91,7 @@ chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam 
 `NVLBANH52` Phẩm màu xanh (giá vốn 0). Món cũ M048–M067 không đổi.
 **29/11:** 113 món đang "chưa gán quán" (mọi quán thấy) được gán cho Tây Sơn, Việt Trì, Mĩ Đình, Xuân La, Vũ Ngọc Phan
 (565 dòng) — nay không còn món nào chưa gán; Văn Phòng không còn món nào trong menu.
+**30/11:** xoá hàng hoá `BANH36` Bánh gối (chưa phát sinh ở đâu, chỉ gán Tây Sơn) — Tây Sơn được gán `NVLBEP51` thay thế.
 
 ### Giá VAT riêng cho Vũ Ngọc Phan và Xuân La từ 01/11/2026 — ĐÃ nạp vào DB production, CHƯA bấm thử
 77 món TRA/THANH_PHAM mã `M`/`TP`+số: giá bán riêng = giá chung × 1,08 làm tròn đồng (vẫn giữ).
