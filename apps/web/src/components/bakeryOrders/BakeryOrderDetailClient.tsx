@@ -19,20 +19,29 @@ import { useState } from "react";
 const STEPS = [
   { key: "orderedQty", label: "Đặt" },
   { key: "confirmedQty", label: "Tiệm bánh XN" },
-  { key: "pickedUpQty", label: "VC lấy" },
+  { key: "pickedUpQty", label: "VC nhận" },
   { key: "receivedQty", label: "Quán nhận" },
 ] as const;
 type StepKey = (typeof STEPS)[number]["key"];
 
-/** Đơn không vận chuyển không có cột "VC lấy" — ẩn hẳn, để SL nhận được so với SL tiệm bánh XN. */
-const visibleSteps = (order: BakeryOrder) => (order.needsDelivery ? STEPS : STEPS.filter((s) => s.key !== "pickedUpQty"));
+/**
+ * Cột đang hiện. Tiệm bánh nay xác nhận CẢ ĐƠN (SL xác nhận = SL đặt) nên cột "Tiệm bánh XN" chỉ hiện ở
+ * đơn cũ có dòng xác nhận lệch số đặt. Đơn không vận chuyển ẩn cột "VC nhận", để SL nhận được so thẳng
+ * với cột liền trước.
+ */
+function visibleSteps(order: BakeryOrder) {
+  const items = order.items ?? [];
+  const confirmDiffers = items.some((it) => it.confirmedQty != null && Number(it.confirmedQty) !== Number(it.orderedQty));
+  return STEPS.filter(
+    (s) => (s.key !== "confirmedQty" || confirmDiffers) && (s.key !== "pickedUpQty" || order.needsDelivery),
+  );
+}
 
 /**
- * Bước đang chờ nhập, và cột của bước trước để điền sẵn. Đơn không vận chuyển chờ quán nhận ngay từ
- * CONFIRMED — server chốt lại y như vậy.
+ * Bước đang chờ nhập SL, và cột để điền sẵn. Bước tiệm bánh xác nhận KHÔNG nhập SL (một nút xác nhận cả
+ * đơn). Đơn không vận chuyển chờ quán nhận ngay từ CONFIRMED — server chốt lại y như vậy.
  */
 function activeStep(order: BakeryOrder): { column: StepKey; prefillFrom: StepKey } | undefined {
-  if (order.status === "ORDERED") return { column: "confirmedQty", prefillFrom: "orderedQty" };
   if (order.status === "CONFIRMED") {
     return order.needsDelivery
       ? { column: "pickedUpQty", prefillFrom: "confirmedQty" }
@@ -74,9 +83,9 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
   const isShopSide = scopeAll || user?.id === order.shopUserId;
   const waitingStep = activeStep(order);
 
-  // Ai được nhập ở bước đang chờ. Server chốt lại y như vậy — đây chỉ để ẩn nút.
+  // Ai được làm ở bước đang chờ. Server chốt lại y như vậy — đây chỉ để ẩn nút.
+  const canConfirm = order.status === "ORDERED" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide;
   const canActNow =
-    (waitingStep?.column === "confirmedQty" && can("BAKERY_ORDERS", "CONFIRM") && isBakerySide) ||
     (waitingStep?.column === "pickedUpQty" && can("BAKERY_ORDERS", "PICKUP")) ||
     (waitingStep?.column === "receivedQty" && can("BAKERY_ORDERS", "RECEIVE") && isShopSide);
   const canCancel = order.status === "ORDERED" && can("BAKERY_ORDERS", "CANCEL") && isShopSide;
@@ -131,8 +140,6 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
           onError,
         },
       );
-    } else if (active?.column === "confirmedQty") {
-      actions.confirm.mutate({ items: stepItems, needsDelivery }, { onSuccess: reset, onError });
     } else if (active?.column === "pickedUpQty") {
       actions.pickUp.mutate(stepItems, { onSuccess: reset, onError });
     } else if (active?.column === "receivedQty") {
@@ -149,13 +156,18 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
     }
   }
 
+  function confirmOrder() {
+    setError("");
+    const how = needsDelivery ? "có vận chuyển" : "KHÔNG cần vận chuyển — quán nhận trực tiếp";
+    if (!window.confirm(`Xác nhận cả đơn ${order!.code} đúng số lượng quán đặt, ${how}?`)) return;
+    actions.confirm.mutate({ needsDelivery }, { onSuccess: reset, onError });
+  }
+
   const submitLabel = editingReceived
     ? "Lưu số lượng nhận"
-    : active?.column === "confirmedQty"
-      ? "Xác nhận đơn"
-      : active?.column === "pickedUpQty"
-        ? "Xác nhận đã lấy hàng"
-        : "Xác nhận đã nhận hàng";
+    : active?.column === "pickedUpQty"
+      ? "Xác nhận đã lấy hàng"
+      : "Xác nhận đã nhận hàng";
 
   const total = (key: StepKey) => items.reduce((sum, it) => sum + (num(it[key]) ?? 0), 0);
   const bakeryShort = items.reduce((sum, it) => (it.confirmedQty == null ? sum : sum + Number(it.orderedQty) - Number(it.confirmedQty)), 0);
@@ -182,7 +194,7 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-xl font-semibold text-slate-800">Order bánh {order.code}</h1>
-            <BakeryOrderStatusBadge status={order.status} />
+            <BakeryOrderStatusBadge status={order.status} needsDelivery={order.needsDelivery} />
           </div>
           <p className="text-sm text-slate-500">
             {order.shopUser.name} đặt từ {order.supplier.name} · giao ngày {formatDateOnly(order.deliveryOn)}
@@ -220,7 +232,7 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
         <Card>
           <CardHeader>
-            <CardTitle>Số lượng qua từng bước</CardTitle>
+            <CardTitle>Chi tiết đơn</CardTitle>
           </CardHeader>
           <CardBody className="overflow-x-auto p-0">
             <table className="w-full border-collapse text-sm">
@@ -305,24 +317,29 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
               )}
             </CardBody>
           )}
+          {canConfirm && (
+            <CardBody className="flex flex-wrap items-end justify-end gap-3 border-t border-slate-200">
+              <label className="mr-auto flex max-w-md items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={needsDelivery}
+                  onChange={(e) => setNeedsDelivery(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                />
+                <span>
+                  <span className="font-medium">Cần vận chuyển</span>
+                  <span className="block text-xs text-slate-500">
+                    Bỏ tích nếu quán tự qua lấy hoặc tiệm bánh tự giao — đơn bỏ qua bước vận chuyển, quán nhận hàng luôn.
+                  </span>
+                </span>
+              </label>
+              <Button disabled={pending} onClick={confirmOrder}>
+                {actions.confirm.isPending ? "Đang lưu..." : "Xác nhận đơn"}
+              </Button>
+            </CardBody>
+          )}
           {inputColumn && (
             <CardBody className="flex flex-wrap items-end justify-end gap-3 border-t border-slate-200">
-              {inputColumn === "confirmedQty" && (
-                <label className="mr-auto flex max-w-md items-start gap-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={needsDelivery}
-                    onChange={(e) => setNeedsDelivery(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300"
-                  />
-                  <span>
-                    <span className="font-medium">Cần vận chuyển</span>
-                    <span className="block text-xs text-slate-500">
-                      Bỏ tích nếu quán tự qua lấy hoặc tiệm bánh tự giao — đơn bỏ qua bước vận chuyển, quán nhận hàng luôn.
-                    </span>
-                  </span>
-                </label>
-              )}
               {showReceivedAt && (
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium text-slate-500">Thời gian nhận</label>

@@ -62,7 +62,9 @@ export function useBakeryOrderAction(id: string) {
   };
   return {
     confirm: useMutation({
-      mutationFn: (data: { items: BakeryOrderStepItems; needsDelivery: boolean }) =>
+      // Xác nhận CẢ ĐƠN đúng SL đặt. App gửi kèm `items` = SL đặt (web thì không): OTA tới máy có thể
+      // TRƯỚC khi server mới lên, mà server cũ bắt buộc `items` — gửi kèm thì server nào cũng nhận, kết quả như nhau.
+      mutationFn: (data: { needsDelivery: boolean; items: BakeryOrderStepItems }) =>
         api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, data),
       onSuccess,
     }),

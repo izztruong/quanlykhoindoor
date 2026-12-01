@@ -47,15 +47,21 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Tạo đơn hàng + Đặt bánh bày sẵn mọi hàng như phiếu kiểm (web + app) — ĐÃ lên `staging` + `main` (30/11), ĐÃ bấm thử web (headless), CHƯA OTA
+### Order bánh: xác nhận cả đơn một nút, "Chi tiết đơn" hiện dần theo bước, xuất Excel tổng hợp, lọc theo ngày lập — ĐÃ lên `staging` + `main` + OTA Android/iOS (01/12), ĐÃ bấm thử web (headless), CHƯA thử app trên máy
+Server: XN không gửi `items` = SL đặt (app cũ gửi `items` vẫn chạy); `from/to` danh sách nay lọc `createdAt` theo ngày VN; `?withItems=1`.
+Excel (web): bánh × quán, SL đặt, bỏ đơn huỷ, hàng Tổng. App: lọc ngày lập (mặc định tắt). Nhãn "Chờ quán nhận" cho đơn không VC.
+Đã kiểm: typecheck 3 app, lint + build web, `expo export`; curl + Playwright trên `kho_dev_copy` (ma trận Excel khớp tính tay). Đã dọn.
+Cố ý để lại trên `kho_dev_copy` để bấm thử: đơn `DB261201480660001` (10 bánh) + 8 dòng giá NCC id `zz-price-*`.
+
+### Tạo đơn hàng + Đặt bánh bày sẵn mọi hàng như phiếu kiểm (web + app) — ĐÃ lên `staging` + `main` + OTA Android/iOS (30/11), ĐÃ bấm thử web (headless), CHƯA thử app trên máy
 Đơn hàng chia bảng theo loại, Order bánh một bảng; mỗi bảng có ô tìm riêng (không dấu). Server/payload không đổi.
 Đã kiểm: typecheck 3 app, lint + build web, `expo export`; Playwright trên `kho_dev_copy` tạo được đơn 2 hàng ở 2 loại (SL "2,5")
-và order bánh có ghi chú dòng, SL gõ sai báo đúng tên hàng. Đã dọn. Nhập/xuất Excel đơn hàng chưa bấm thử. Mobile cần OTA.
+và order bánh có ghi chú dòng, SL gõ sai báo đúng tên hàng. Đã dọn. Nhập/xuất Excel đơn hàng chưa bấm thử.
 
-### Order bánh: tiệm bánh chọn "Cần vận chuyển" lúc xác nhận — ĐÃ lên `staging` + `main` (30/11), có migration, CHƯA OTA
+### Order bánh: tiệm bánh chọn "Cần vận chuyển" lúc xác nhận — ĐÃ lên `staging` + `main` + OTA Android/iOS (30/11), có migration, CHƯA thử app trên máy
 Bỏ tích thì đơn đi CONFIRMED → quán nhận luôn (vẫn sinh phiếu nhập kho); app cũ không gửi trường = có vận chuyển. Có migration.
 Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng; curl trên
-`kho_dev_copy` (không VC: pickup 409, nhận → phiếu nhập đúng SL/giá, nhận lần 2 409; không gửi trường → luồng 4 bước cũ). Đã dọn. Mobile cần OTA.
+`kho_dev_copy` (không VC: pickup 409, nhận → phiếu nhập đúng SL/giá, nhận lần 2 409; không gửi trường → luồng 4 bước cũ). Đã dọn.
 
 ### Nhập doanh số POS: tách topping gọi thêm khỏi tên món — ĐÃ lên `main`, CHƯA bấm thử trên trình duyệt
 POS ghi `Non ngàn (Kem Mặn (1))`; trước đây tên gộp không có ánh xạ nên CẢ FILE không nhập được dòng nào. Giờ tách ở

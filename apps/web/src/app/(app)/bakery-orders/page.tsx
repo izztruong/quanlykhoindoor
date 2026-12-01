@@ -1,6 +1,7 @@
 "use client";
 
 import { BakeryOrderStatusBadge } from "@/components/bakeryOrders/BakeryOrderStatusBadge";
+import { BakeryOrderSummaryExport } from "@/components/bakeryOrders/BakeryOrderSummaryExport";
 import { DataTable } from "@/components/data-table/DataTable";
 import { Pagination } from "@/components/data-table/Pagination";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { useBakeryOrderList } from "@/hooks/useBakeryOrders";
 import { useUserOptions } from "@/hooks/useUsers";
 import { clampDateRange } from "@/lib/dateRange";
-import { BAKERY_ORDER_STATUS_OPTIONS, formatDateOnly } from "@/lib/format";
+import { BAKERY_ORDER_STATUS_OPTIONS, formatDateOnly, formatDateTime } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import type { AuthUser, BakeryOrder, BakeryOrderStatus } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -57,6 +58,7 @@ export default function BakeryOrdersPage() {
   const columns = useMemo<ColumnDef<BakeryOrder>[]>(
     () => [
       { header: "Mã đơn", accessorKey: "code" },
+      { header: "Ngày lập", accessorFn: (row) => formatDateTime(row.createdAt), id: "createdAt" },
       { header: "Ngày giao", accessorFn: (row) => formatDateOnly(row.deliveryOn), id: "deliveryOn" },
       { header: "Quán", accessorFn: (row) => row.shopUser?.name ?? "-", id: "shopUser" },
       { header: "Tiệm bánh", accessorFn: (row) => row.supplier?.name ?? "-", id: "supplier" },
@@ -66,7 +68,7 @@ export default function BakeryOrdersPage() {
         id: "status",
         cell: ({ row }) => (
           <div className="flex flex-wrap items-center gap-1.5">
-            <BakeryOrderStatusBadge status={row.original.status} />
+            <BakeryOrderStatusBadge status={row.original.status} needsDelivery={row.original.needsDelivery} />
             {!row.original.needsDelivery && <span className="text-xs text-slate-500">Không VC</span>}
           </div>
         ),
@@ -130,7 +132,7 @@ export default function BakeryOrdersPage() {
             </div>
           )}
           <div className="w-44">
-            <label className="mb-1 block text-xs font-medium text-slate-500">Giao từ ngày</label>
+            <label className="mb-1 block text-xs font-medium text-slate-500">Lập từ ngày</label>
             <Input
               type="date"
               value={filter.from}
@@ -159,6 +161,14 @@ export default function BakeryOrdersPage() {
       <Card>
         <CardHeader>
           <CardTitle>Danh sách order bánh</CardTitle>
+          <BakeryOrderSummaryExport
+            filter={{
+              status: appliedFilter.status || undefined,
+              shopUserId: appliedFilter.shopUserId || undefined,
+              from: appliedFilter.from || undefined,
+              to: appliedFilter.to || undefined,
+            }}
+          />
         </CardHeader>
         <CardBody className="p-0">
           <DataTable columns={columns} data={data?.items ?? []} isLoading={isLoading} />

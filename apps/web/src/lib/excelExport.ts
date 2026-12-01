@@ -42,6 +42,8 @@ export interface SheetSpec {
   /** Độ rộng từng cột, thiếu thì dùng 20. */
   widths?: number[];
   rows: (string | number | null | undefined)[][];
+  /** In đậm dòng cuối — cho hàng "Tổng". */
+  boldLastRow?: boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export async function writeWorkbook(sheets: SheetSpec[], filename: string): Prom
     sheet.columns = spec.header.map((header, index) => ({ header, width: spec.widths?.[index] ?? 20 }));
     sheet.getRow(1).font = { bold: true };
     for (const row of spec.rows) sheet.addRow(sanitizeExcelRow(row));
+    if (spec.boldLastRow && spec.rows.length > 0) sheet.lastRow!.font = { bold: true };
   }
 
   const buffer = await workbook.xlsx.writeBuffer();

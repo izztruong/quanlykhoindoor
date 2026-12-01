@@ -36,6 +36,25 @@ export function useBakeryOrderList(filter: BakeryOrderFilter = {}) {
   });
 }
 
+/** Đơn kèm SL đặt từng bánh — chỉ phần xuất Excel tổng hợp dùng (`?withItems=1`). */
+export interface BakeryOrderWithItems extends Omit<BakeryOrder, "items"> {
+  items: { productId: string; orderedQty: string; product: { id: string; code: string; name: string; unit?: { name: string } | null } }[];
+}
+
+/**
+ * Mọi đơn khớp bộ lọc (không phải 20 dòng của trang đang xem) — lặp trang 500 tới hết, để bộ lọc rộng
+ * không bị cắt cụt lặng lẽ ở trang đầu.
+ */
+export async function fetchAllBakeryOrdersWithItems(filter: Omit<BakeryOrderFilter, "page" | "pageSize">) {
+  const pageSize = 500;
+  const all: BakeryOrderWithItems[] = [];
+  for (let page = 1; ; page++) {
+    const res = await api.get<PagedResult<BakeryOrderWithItems>>("/bakery-orders", { ...filter, withItems: 1, page, pageSize });
+    all.push(...res.items);
+    if (res.items.length < pageSize || all.length >= res.total) return all;
+  }
+}
+
 export function useBakeryOrder(id: string) {
   return useQuery({
     queryKey: ["bakery-orders", id],
@@ -78,8 +97,8 @@ export function useBakeryOrderAction(id: string) {
   };
   return {
     confirm: useMutation({
-      mutationFn: (data: { items: BakeryOrderStepItems; needsDelivery: boolean }) =>
-        api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, data),
+      // Xác nhận CẢ ĐƠN: không gửi `items`, server lấy SL xác nhận = SL đặt.
+      mutationFn: (data: { needsDelivery: boolean }) => api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, data),
       onSuccess,
     }),
     reject: useMutation({ mutationFn: () => api.post<BakeryOrder>(`/bakery-orders/${id}/reject`), onSuccess }),

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../config/db";
 import { requirePermission } from "../../middleware/auth";
 import { parsePagination } from "../../utils/pagination";
-import { parseDateOnly } from "../../utils/vnTime";
+import { parseDateOnly, vnDayStartMs } from "../../utils/vnTime";
 import {
   bakeryOrderConfirmSchema,
   bakeryOrderCreateSchema,
@@ -12,6 +12,7 @@ import {
   bakeryOrderStepSchema,
 } from "./bakeryOrders.schemas";
 import {
+  bakeryOrderExportInclude,
   bakeryOrderListInclude,
   bakeryOrderOptions,
   bakeryOrderScopeWhere,
@@ -32,29 +33,32 @@ import {
  */
 export const bakeryOrdersRouter = Router();
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 bakeryOrdersRouter.get("/", requirePermission("BAKERY_ORDERS", "VIEW"), async (req, res) => {
   const query = bakeryOrderListQuerySchema.parse(req.query);
   const { skip, take, page, pageSize } = parsePagination(req, 20);
 
+  // Lọc theo NGÀY LẬP: ranh 00:00 giờ VN (Render chạy UTC — parseDateRange lệch 7 tiếng nên không dùng).
+  const createdAt =
+    query.from || query.to
+      ? {
+          gte: query.from ? new Date(vnDayStartMs(parseDateOnly(query.from))) : undefined,
+          lt: query.to ? new Date(vnDayStartMs(parseDateOnly(query.to)) + DAY_MS) : undefined,
+        }
+      : undefined;
+
   const where = {
     AND: [
       bakeryOrderScopeWhere(req.user),
-      {
-        status: query.status,
-        shopUserId: query.shopUserId,
-        supplierId: query.supplierId,
-        deliveryOn:
-          query.from || query.to
-            ? { gte: query.from ? parseDateOnly(query.from) : undefined, lte: query.to ? parseDateOnly(query.to) : undefined }
-            : undefined,
-      },
+      { status: query.status, shopUserId: query.shopUserId, supplierId: query.supplierId, createdAt },
     ],
   };
 
   const [items, total] = await Promise.all([
     prisma.bakeryOrder.findMany({
       where,
-      include: bakeryOrderListInclude,
+      include: query.withItems ? bakeryOrderExportInclude : bakeryOrderListInclude,
       orderBy: [{ deliveryOn: "desc" }, { createdAt: "desc" }],
       skip,
       take,

@@ -44,10 +44,11 @@ const stepItems = z
 export const bakeryOrderStepSchema = z.object({ items: stepItems });
 
 /**
- * Tiệm bánh xác nhận và chọn luôn có cần vận chuyển không. Thiếu trường = true: app cũ chưa có ô này
- * phải giữ đúng luồng 4 bước cũ.
+ * Tiệm bánh xác nhận CẢ ĐƠN và chọn luôn có cần vận chuyển không. Thiếu `needsDelivery` = true: app cũ
+ * chưa có ô này phải giữ đúng luồng 4 bước cũ. Thiếu `items` = xác nhận đúng số đặt; app cũ (trước bản
+ * xác nhận một nút) vẫn gửi `items` nên vẫn nhận.
  */
-export const bakeryOrderConfirmSchema = z.object({ items: stepItems, needsDelivery: z.boolean().default(true) });
+export const bakeryOrderConfirmSchema = z.object({ items: stepItems.optional(), needsDelivery: z.boolean().default(true) });
 
 export const bakeryOrderReceiveSchema = z.object({
   items: stepItems,
@@ -68,6 +69,9 @@ export const bakeryOrderListQuerySchema = z.object({
   status: blankAsUndefined(z.enum(STATUSES)),
   shopUserId: blankAsUndefined(z.string()),
   supplierId: blankAsUndefined(z.string()),
+  /** Lọc theo NGÀY LẬP đơn (`createdAt`, ngày giờ VN), không theo ngày giao. */
   from: blankAsUndefined(dateOnly),
   to: blankAsUndefined(dateOnly),
+  /** Kèm dòng bánh — cho phần xuất Excel tổng hợp. Danh sách thường không gửi để payload nhẹ. */
+  withItems: blankAsUndefined(z.enum(["1", "true"])).transform((v) => v !== undefined),
 });

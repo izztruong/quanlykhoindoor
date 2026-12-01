@@ -33,6 +33,18 @@ export const bakeryOrderListInclude = {
   _count: { select: { items: true } },
 } satisfies Prisma.BakeryOrderInclude;
 
+/** Danh sách kèm SL đặt từng bánh — chỉ cho phần xuất Excel tổng hợp (bánh × quán), không cho bảng thường. */
+export const bakeryOrderExportInclude = {
+  ...bakeryOrderListInclude,
+  items: {
+    select: {
+      productId: true,
+      orderedQty: true,
+      product: { select: { id: true, code: true, name: true, unit: { select: { name: true } } } },
+    },
+  },
+} satisfies Prisma.BakeryOrderInclude;
+
 export const bakeryOrderDetailInclude = {
   shopUser: person,
   supplier: { select: { id: true, code: true, name: true, bakeryUserId: true } },
@@ -233,17 +245,23 @@ export async function createBakeryOrder(data: z.infer<typeof bakeryOrderCreateSc
 }
 
 /**
- * Tiệm bánh xác nhận SL nhận làm. Đơn giá chốt ở bước này, và tiệm bánh chọn luôn có cần vận chuyển
- * không — không cần thì đơn chờ quán nhận thẳng từ CONFIRMED (xem `receiveBakeryOrder`).
+ * Tiệm bánh xác nhận CẢ ĐƠN — không gửi `items` thì SL xác nhận = SL đặt. Đơn giá chốt ở bước này, và
+ * tiệm bánh chọn luôn có cần vận chuyển không — không cần thì đơn chờ quán nhận thẳng từ CONFIRMED (xem
+ * `receiveBakeryOrder`). Đường gửi `items` giữ lại cho app chưa nhận bản xác nhận một nút.
  */
 export async function confirmBakeryOrder(id: string, data: z.infer<typeof bakeryOrderConfirmSchema>, user: AuthUser | undefined) {
   const order = await findScopedBakeryOrder(id, user);
   assertActor(user, order.supplier.bakeryUserId, "Chỉ tiệm bánh nhận đơn mới xác nhận được");
   assertStatus(order, "ORDERED", "Đơn không còn ở bước chờ tiệm bánh xác nhận");
 
-  const quantities = stepQuantities(order, data.items);
-  if ([...quantities.values()].every((q) => q === 0)) {
-    throw new HttpError(400, "Mọi dòng đều bằng 0 — muốn không nhận đơn thì bấm Từ chối");
+  let quantities: Map<string, number>;
+  if (data.items) {
+    quantities = stepQuantities(order, data.items);
+    if ([...quantities.values()].every((q) => q === 0)) {
+      throw new HttpError(400, "Mọi dòng đều bằng 0 — muốn không nhận đơn thì bấm Từ chối");
+    }
+  } else {
+    quantities = new Map(order.items.map((it) => [it.productId, Number(it.orderedQty)]));
   }
 
   const prices = await prisma.productSupplierPrice.findMany({

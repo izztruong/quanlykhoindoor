@@ -10,6 +10,11 @@ const TONE: Record<BakeryOrderStatus, "gray" | "green" | "yellow" | "blue"> = {
   CANCELLED: "gray",
 };
 
-export function BakeryOrderStatusBadge({ status }: { status: BakeryOrderStatus }) {
-  return <Badge tone={TONE[status]}>{labels.bakeryOrderStatus(status)}</Badge>;
+/**
+ * Đơn KHÔNG vận chuyển cũng nằm ở CONFIRMED nhưng là đang chờ quán nhận, không phải chờ VC lấy — nhãn
+ * chung của trạng thái sẽ nói sai việc đang chờ ai. Truyền `needsDelivery` để chọn đúng nhãn.
+ */
+export function BakeryOrderStatusBadge({ status, needsDelivery = true }: { status: BakeryOrderStatus; needsDelivery?: boolean }) {
+  const label = status === "CONFIRMED" && !needsDelivery ? "Chờ quán nhận" : labels.bakeryOrderStatus(status);
+  return <Badge tone={TONE[status]}>{label}</Badge>;
 }

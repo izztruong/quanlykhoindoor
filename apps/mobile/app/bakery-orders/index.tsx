@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Switch, Text, View } from "react-native";
+import { DateRangeFilter, currentMonthRange, formatRangeLabel } from "@/components/filters/DateRangeFilter";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { FilterSheet } from "@/components/filters/FilterSheet";
 import { Badge } from "@/components/ui/Badge";
@@ -11,8 +12,13 @@ import { Select } from "@/components/ui/Select";
 import { useFilterSheet } from "@/hooks/useFilterSheet";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useUserOptions } from "@/hooks/useUsers";
-import { BAKERY_ORDER_STATUS_LABEL, BAKERY_ORDER_STATUS_OPTIONS, BAKERY_ORDER_STATUS_TONE } from "@/lib/bakeryOrder";
-import { formatDateOnly } from "@/lib/format";
+import {
+  BAKERY_ORDER_STATUS_LABEL,
+  BAKERY_ORDER_STATUS_OPTIONS,
+  BAKERY_ORDER_STATUS_TONE,
+  bakeryOrderStatusLabel,
+} from "@/lib/bakeryOrder";
+import { formatDateOnly, formatDateVN } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, spacing } from "@/lib/theme";
 import type { AuthUser, BakeryOrder, BakeryOrderStatus } from "@/types";
@@ -31,16 +37,26 @@ function defaultStatus(user: AuthUser | null | undefined): BakeryOrderStatus | "
 export default function BakeryOrdersScreen() {
   const router = useRouter();
   const { user, can, scopeAll } = useCan();
-  const filter = useFilterSheet(() => ({ status: defaultStatus(user) as string, shopUserId: "" }));
+  // Lọc ngày lập mặc định TẮT: luôn lọc theo tháng sẽ làm khuất đơn còn dở đặt từ tháng trước (vd đơn
+  // chờ tiệm bánh xác nhận qua ranh tháng). Bật công tắc mới gửi from/to.
+  const filter = useFilterSheet(() => ({
+    status: defaultStatus(user) as string,
+    shopUserId: "",
+    byDate: false,
+    range: currentMonthRange(),
+  }));
   const { applied, draft } = filter;
 
   const { data: shops = [] } = useUserOptions({ scope: "shopOnly", enabled: scopeAll });
   const list = useInfiniteList<BakeryOrder>(["bakery-orders"], "/bakery-orders", {
     status: applied.status || undefined,
     shopUserId: applied.shopUserId || undefined,
+    from: applied.byDate ? applied.range.from : undefined,
+    to: applied.byDate ? applied.range.to : undefined,
   });
 
   const summary: string[] = [];
+  if (applied.byDate) summary.push(`Lập ${formatRangeLabel(applied.range)}`);
   if (applied.status) summary.push(BAKERY_ORDER_STATUS_LABEL[applied.status as BakeryOrderStatus]);
   const shopName = shops.find((s) => s.id === applied.shopUserId)?.name;
   if (shopName) summary.push(shopName);
@@ -81,9 +97,10 @@ export default function BakeryOrdersScreen() {
             <ListRowCard
               title={item.code}
               subtitle={`${item.shopUser?.name ?? "—"} · ${item.supplier?.name ?? "—"}`}
-              badge={<Badge tone={BAKERY_ORDER_STATUS_TONE[item.status]}>{BAKERY_ORDER_STATUS_LABEL[item.status]}</Badge>}
+              badge={<Badge tone={BAKERY_ORDER_STATUS_TONE[item.status]}>{bakeryOrderStatusLabel(item)}</Badge>}
               onPress={() => router.push(`/bakery-orders/${item.id}`)}
               meta={[
+                { label: "Ngày lập", value: formatDateVN(item.createdAt) },
                 { label: "Ngày giao", value: formatDateOnly(item.deliveryOn) },
                 { label: "Số loại bánh", value: String(item._count?.items ?? 0) },
                 ...(item.needsDelivery ? [] : [{ label: "Vận chuyển", value: "Không cần" }]),
@@ -94,6 +111,17 @@ export default function BakeryOrdersScreen() {
       </View>
 
       <FilterSheet visible={filter.open} onClose={filter.close} onApply={filter.apply} onClear={filter.clear}>
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>Lọc theo ngày lập</Text>
+          <Switch
+            value={draft.byDate}
+            onValueChange={(byDate) => filter.patchDraft({ byDate })}
+            trackColor={{ true: colors.primary, false: colors.borderStrong }}
+          />
+        </View>
+        {draft.byDate ? (
+          <DateRangeFilter value={draft.range} onChange={(range) => filter.patchDraft({ range })} label="Ngày lập" />
+        ) : null}
         <Select
           label="Trạng thái"
           value={draft.status}
@@ -121,4 +149,6 @@ const styles = StyleSheet.create({
   header: { gap: spacing.md, marginBottom: spacing.xs },
   summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   summary: { fontSize: fontSize.sm, color: colors.textMuted },
+  switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+  switchLabel: { fontSize: fontSize.sm, fontWeight: "600", color: colors.textMuted },
 });
