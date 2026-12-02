@@ -32,6 +32,7 @@ export default function ShiftExpensesPage() {
   const canEdit = can(currentUser, "SHIFT_EXPENSES", "EDIT");
   const canDelete = can(currentUser, "SHIFT_EXPENSES", "DELETE");
   const canPay = can(currentUser, "SHIFT_EXPENSES", "PAY");
+  const isAdmin = Boolean(currentUser?.isSystem);
   const { data: users = [] } = useUserOptions({ enabled: scopeAll });
 
   // Mọi ô lọc đều chờ bấm "Lọc" mới có hiệu lực — hai ô cạnh nhau mà một ô áp ngay, một ô chờ nút
@@ -145,10 +146,17 @@ export default function ShiftExpensesPage() {
           {canEdit && (
             <button
               type="button"
-              disabled={Boolean(row.original.paidAt)}
+              // Admin sửa được cả khoản đã chi (server chốt cùng luật, `assertEditableWhenPaid`).
+              disabled={Boolean(row.original.paidAt) && !isAdmin}
               onClick={() => setModalExpense(row.original)}
               className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-              title={row.original.paidAt ? "Đã đánh dấu đã chi — không sửa được" : "Sửa"}
+              title={
+                !row.original.paidAt
+                  ? "Sửa"
+                  : isAdmin
+                    ? "Sửa (khoản đã chi — dấu đã chi được giữ nguyên)"
+                    : "Đã đánh dấu đã chi — không sửa được"
+              }
             >
               <Pencil size={14} />
             </button>
@@ -171,7 +179,7 @@ export default function ShiftExpensesPage() {
     return base;
     // handleDelete đổi mỗi lần render nhưng chỉ gọi mutation — thêm vào deps sẽ dựng lại cột vô ích.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeAll, canEdit, canDelete, canPay]);
+  }, [scopeAll, canEdit, canDelete, canPay, isAdmin]);
 
   return (
     <div className="flex flex-col gap-4">

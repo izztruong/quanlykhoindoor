@@ -25,7 +25,7 @@ import { colors, fontSize, radius, spacing } from "@/lib/theme";
 import type { ShiftExpense } from "@/types";
 
 export default function ShiftExpensesScreen() {
-  const { can, scopeAll } = useCan();
+  const { can, scopeAll, user } = useCan();
   const filter = useFilterSheet(() => ({ range: currentMonthRange(), type: "", createdById: "", paid: "" }));
   const { applied, draft } = filter;
   const [search, setSearch] = useState("");
@@ -183,8 +183,8 @@ export default function ShiftExpensesScreen() {
               onEdit={
                 // Ẩn hẳn chứ không làm mờ như bên web: RowAction không có trạng thái disabled và
                 // điện thoại không có tooltip, nên nút mờ chỉ là nút bấm không ăn. Badge "Đã chi"
-                // ngay đầu thẻ đã là lời giải thích.
-                can("SHIFT_EXPENSES", "EDIT") && !item.paidAt ? () => setEditing(item) : undefined
+                // ngay đầu thẻ đã là lời giải thích. Admin sửa được cả khoản đã chi, cùng luật server.
+                can("SHIFT_EXPENSES", "EDIT") && (!item.paidAt || user?.isSystem) ? () => setEditing(item) : undefined
               }
               onDelete={can("SHIFT_EXPENSES", "DELETE") && !item.paidAt ? () => confirmDelete(item) : undefined}
             />

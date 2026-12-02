@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-11-30
+Cập nhật: 2026-12-02
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Chi chốt ca: admin sửa được khoản ĐÃ CHI — CHỈ ở `dev`, CHƯA curl, CHƯA bấm thử
+Chỉ `isSystem`; sửa cả nội dung lẫn ảnh chứng từ, dấu đã chi giữ nguyên. Xoá vẫn khoá với mọi người. Web + mobile
+(mobile cần OTA). Đã kiểm: typecheck 3 app, lint web. Chưa thử API vì Docker tắt.
 
 ### Order bánh: xác nhận cả đơn một nút, "Chi tiết đơn" hiện dần theo bước, xuất Excel tổng hợp, lọc theo ngày lập — ĐÃ lên `staging` + `main` + OTA Android/iOS (01/12), ĐÃ bấm thử web (headless), CHƯA thử app trên máy
 Server: XN không gửi `items` = SL đặt (app cũ gửi `items` vẫn chạy); `from/to` danh sách nay lọc `createdAt` theo ngày VN; `?withItems=1`.

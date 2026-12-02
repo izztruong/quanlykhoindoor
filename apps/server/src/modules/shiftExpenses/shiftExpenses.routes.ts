@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { prisma } from "../../config/db";
 import type { Prisma } from "../../generated/prisma/client";
-import { assertOwner, ownerWhere, requirePermission } from "../../middleware/auth";
+import { assertOwner, ownerWhere, requirePermission, type AuthUser } from "../../middleware/auth";
 import { HttpError } from "../../utils/httpError";
 import { deleteImages, isStorageConfigured, putImage, signedImageUrl } from "../../utils/objectStorage";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
@@ -28,6 +28,20 @@ const listInclude = {
 /** Thông báo dùng chung cho mọi đường sửa đổi bị dấu "đã chi" chặn lại. */
 function paidLockMessage(action: string) {
   return `Khoản chi đã được đánh dấu đã chi nên không ${action} được nữa. Nhờ người phụ trách bỏ đánh dấu trước.`;
+}
+
+/**
+ * Chốt dấu "đã chi" cho các đường SỬA (nội dung lẫn ảnh chứng từ).
+ *
+ * Quản trị viên (`isSystem`) được sửa cả khoản đã chi: kế toán cần chỉnh số/ảnh sau khi đối soát mà
+ * không phải bỏ đánh dấu rồi đánh dấu lại — làm vậy thì mất luôn người chi và giờ chi thật
+ * (`paidById`/`paidAt` bị xoá ở PATCH /unpaid). Dấu đã chi vì thế được GIỮ NGUYÊN khi admin sửa.
+ *
+ * Ảnh đi chung luật với nội dung vì form sửa trên web đính ảnh trong cùng một lần lưu: chỉ mở PUT
+ * thì admin lưu xong số liệu rồi vấp lỗi ở bước tải ảnh. XOÁ khoản chi thì vẫn khoá với mọi người.
+ */
+function assertEditableWhenPaid(expense: { paidAt: Date | null }, user: AuthUser | undefined, action: string) {
+  if (expense.paidAt && !user?.isSystem) throw new HttpError(409, paidLockMessage(action));
 }
 
 /** Thành tiền chốt ở server, không tin số client gửi lên — giống costAmount của phiếu nhập/xuất. */
@@ -115,8 +129,8 @@ shiftExpensesRouter.put("/:id", requirePermission("SHIFT_EXPENSES"), async (req,
   const existing = await prisma.shiftExpense.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "Không tìm thấy khoản chi");
   assertOwner(existing, req.user, "Không tìm thấy khoản chi");
-  // Dấu "đã chi" khoá bản ghi — sửa số tiền sau khi đã chi là làm lệch số đã duyệt chi.
-  if (existing.paidAt) throw new HttpError(409, paidLockMessage("sửa"));
+  // Dấu "đã chi" khoá bản ghi — sửa số tiền sau khi đã chi là làm lệch số đã duyệt chi. Trừ admin.
+  assertEditableWhenPaid(existing, req.user, "sửa");
 
   // createdById giữ nguyên chủ cũ: sửa hộ thì khoản chi vẫn thuộc về quán đã ghi.
   const { createdById: _ignored, ...row } = toRow(data);
@@ -223,8 +237,8 @@ shiftExpensesRouter.post("/:id/images", requirePermission("SHIFT_EXPENSES"), asy
   const id = req.params.id as string;
   const expense = await findOwnedExpense(id, req.user);
   // "Không sửa được nữa" phải bao gồm cả việc thay ảnh hoá đơn sau khi đã chi tiền, không thì dấu
-  // chẳng bảo đảm điều gì. Riêng GET ảnh vẫn mở.
-  if (expense.paidAt) throw new HttpError(409, paidLockMessage("đổi ảnh chứng từ"));
+  // chẳng bảo đảm điều gì. Riêng GET ảnh vẫn mở; admin sửa được như PUT.
+  assertEditableWhenPaid(expense, req.user, "đổi ảnh chứng từ");
   const { images } = shiftExpenseImageUploadSchema.parse(req.body);
 
   const existingCount = await prisma.shiftExpenseImage.count({ where: { shiftExpenseId: id } });
@@ -275,7 +289,7 @@ shiftExpensesRouter.post("/:id/images", requirePermission("SHIFT_EXPENSES"), asy
 shiftExpensesRouter.delete("/:id/images/:imageId", requirePermission("SHIFT_EXPENSES"), async (req, res) => {
   const id = req.params.id as string;
   const expense = await findOwnedExpense(id, req.user);
-  if (expense.paidAt) throw new HttpError(409, paidLockMessage("đổi ảnh chứng từ"));
+  assertEditableWhenPaid(expense, req.user, "đổi ảnh chứng từ");
 
   const image = await prisma.shiftExpenseImage.findUnique({ where: { id: req.params.imageId as string } });
   // Kiểm cả shiftExpenseId: id ảnh của khoản chi khác thì coi như không tồn tại.
