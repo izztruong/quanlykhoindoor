@@ -113,6 +113,7 @@ chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam 
 (565 dòng) — nay không còn món nào chưa gán; Văn Phòng không còn món nào trong menu.
 **30/11:** xoá hàng hoá `BANH36` Bánh gối (chưa phát sinh ở đâu, chỉ gán Tây Sơn) — Tây Sơn được gán `NVLBEP51` thay thế.
 **30/11:** xoá `NVLBANH17` Đường biên hòa — 7 dòng công thức chung BANH005–BANH011 chuyển sang `NL12` Đường kính (giữ số gam), Tiệm bánh được gán NL12.
+**02/12:** giá dòng phiếu nhập kho (prod) đặt theo giá nhập NCC — 952 dòng (đa số đang giá tạm 1.000/0), thêm 21 giá NCC người dùng điền. Không đụng: NCC Hoa quả VT (giá thật theo ngày), phiếu đơn bánh, 184 phiếu không NCC (8 dòng trong đó còn giá tạm).
 
 ### Giá VAT riêng cho Vũ Ngọc Phan và Xuân La từ 01/11/2026 — ĐÃ nạp vào DB production, CHƯA bấm thử
 77 món TRA/THANH_PHAM mã `M`/`TP`+số: giá bán riêng = giá chung × 1,08 làm tròn đồng (vẫn giữ).
