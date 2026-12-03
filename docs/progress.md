@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-02
+Cập nhật: 2026-12-03
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Danh sách phiếu kiểm: cột Ghi chú xuống dòng — CHỈ ở `dev`, CHƯA bấm thử
+Chỉ web. Đã kiểm: typecheck + lint web.
 
 ### Chi chốt ca: admin sửa được khoản ĐÃ CHI — CHỈ ở `dev`, CHƯA curl, CHƯA bấm thử
 Chỉ `isSystem`; sửa cả nội dung lẫn ảnh chứng từ, dấu đã chi giữ nguyên. Xoá vẫn khoá với mọi người. Web + mobile

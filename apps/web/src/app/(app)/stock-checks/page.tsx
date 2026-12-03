@@ -64,7 +64,19 @@ export default function StockChecksPage() {
       // là thấy ngay phiếu kiểm hôm trước nhưng mấy hôm sau mới nhập.
       { header: "Thời gian tạo", accessorFn: (row) => formatDateTime(row.createdAt), id: "createdAt" },
       { header: "Người tạo", accessorFn: (row) => row.createdBy?.name ?? "-", id: "createdBy" },
-      { header: "Ghi chú", accessorFn: (row) => row.note ?? "-", id: "note" },
+      {
+        header: "Ghi chú",
+        id: "note",
+        // DataTable ép `whitespace-nowrap` cho mọi ô để cột ngắn khỏi gãy chữ, nên ghi chú dài kéo
+        // giãn cả bảng ra ngang. Riêng cột này: chặn bề rộng và cho xuống dòng, giữ cả dấu xuống dòng
+        // quán tự gõ (`pre-line`); `wrap-break-word` cắt được chuỗi liền không có khoảng trắng.
+        cell: ({ row }) =>
+          row.original.note ? (
+            <div className="max-w-xs min-w-48 whitespace-pre-line wrap-break-word">{row.original.note}</div>
+          ) : (
+            "-"
+          ),
+      },
       {
         header: "Thao tác",
         id: "actions",
