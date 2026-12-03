@@ -47,15 +47,15 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Order bánh: thông báo ở mọi bước (đặt, xác nhận/từ chối, cần vận chuyển, đang giao, đã nhận, huỷ) — CHỈ ở `dev`, có migration, CHƯA thử trên máy
-Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 4 luồng trên `kho_db` (11 thông báo đúng người nhận, đã dọn). Cần OTA để màn Thông báo có icon riêng.
+### Order bánh: thông báo ở mọi bước (đặt, xác nhận/từ chối, cần vận chuyển, đang giao, đã nhận, huỷ) — ĐÃ lên `staging` + `main` + OTA Android/iOS (03/12), có migration, CHƯA thử trên máy
+Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 4 luồng trên `kho_db` (11 thông báo đúng người nhận, đã dọn).
 
-### Danh sách phiếu kiểm: cột Ghi chú xuống dòng — CHỈ ở `dev`, CHƯA bấm thử
+### Danh sách phiếu kiểm: cột Ghi chú xuống dòng — ĐÃ lên `staging` + `main`, CHƯA bấm thử
 Chỉ web. Đã kiểm: typecheck + lint web.
 
-### Chi chốt ca: admin sửa được khoản ĐÃ CHI — CHỈ ở `dev`, CHƯA curl, CHƯA bấm thử
-Chỉ `isSystem`; sửa cả nội dung lẫn ảnh chứng từ, dấu đã chi giữ nguyên. Xoá vẫn khoá với mọi người. Web + mobile
-(mobile cần OTA). Đã kiểm: typecheck 3 app, lint web. Chưa thử API vì Docker tắt.
+### Chi chốt ca: admin sửa được khoản ĐÃ CHI — ĐÃ lên `staging` + `main` + OTA Android/iOS (03/12), CHƯA curl, CHƯA bấm thử
+Chỉ `isSystem`; sửa cả nội dung lẫn ảnh chứng từ, dấu đã chi giữ nguyên. Xoá vẫn khoá với mọi người. Web + mobile.
+Đã kiểm: typecheck 3 app, lint web. Chưa thử API vì Docker tắt.
 
 ### Order bánh: xác nhận cả đơn một nút, "Chi tiết đơn" hiện dần theo bước, xuất Excel tổng hợp, lọc theo ngày lập — ĐÃ lên `staging` + `main` + OTA Android/iOS (01/12), ĐÃ bấm thử web (headless), CHƯA thử app trên máy
 Server: XN không gửi `items` = SL đặt (app cũ gửi `items` vẫn chạy); `from/to` danh sách nay lọc `createdAt` theo ngày VN; `?withItems=1`.
