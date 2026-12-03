@@ -17,7 +17,7 @@ export interface NotificationViewer {
 }
 
 interface CatalogEntry {
-  group: "Đơn hàng" | "Đề xuất chi";
+  group: "Đơn hàng" | "Order bánh" | "Đề xuất chi";
   label: string;
   description: string;
   /** Người này có khả năng nhận loại thông báo này không — màn cài đặt chỉ hiện những loại trả true. */
@@ -31,6 +31,15 @@ interface CatalogEntry {
  */
 function isOrderApprover(user: AuthUser): boolean {
   return user.isSystem || (can(user, "ORDERS", "APPROVE") && user.scope === "ALL");
+}
+
+/**
+ * Người vận chuyển order bánh: quyền PICKUP kèm phạm vi mọi quán — họ không thuộc phía nào của đơn
+ * nên thiếu phạm vi thì GET /bakery-orders/:id trả 404. Admin hệ thống CỐ Ý không tính: họ không đi
+ * lấy bánh, và mỗi đơn cần vận chuyển sẽ thành một thông báo thừa. Giữ khớp với bakeryShipperIds().
+ */
+function isBakeryShipper(user: AuthUser): boolean {
+  return !user.isSystem && can(user, "BAKERY_ORDERS", "PICKUP") && user.scope === "ALL";
 }
 
 /** Danh mục duy nhất của các loại thông báo. Thêm loại mới: thêm enum trong schema.prisma + một dòng ở đây. */
@@ -52,6 +61,30 @@ export const NOTIFICATION_CATALOG: Record<NotificationType, CatalogEntry> = {
     label: "Đơn bị huỷ",
     description: "Khi một đơn hàng liên quan tới bạn bị huỷ",
     appliesTo: ({ user }) => can(user, "ORDERS", "ADD") || isOrderApprover(user),
+  },
+  BAKERY_ORDER_CREATED: {
+    group: "Order bánh",
+    label: "Order bánh mới",
+    description: "Khi quán đặt order bánh với tiệm bánh của bạn",
+    appliesTo: ({ user }) => can(user, "BAKERY_ORDERS", "CONFIRM"),
+  },
+  BAKERY_ORDER_RESPONDED: {
+    group: "Order bánh",
+    label: "Order bánh được xác nhận hoặc bị từ chối",
+    description: "Khi tiệm bánh xác nhận hoặc từ chối order bánh của quán bạn",
+    appliesTo: ({ user }) => can(user, "BAKERY_ORDERS", "ADD"),
+  },
+  BAKERY_ORDER_DELIVERY: {
+    group: "Order bánh",
+    label: "Vận chuyển order bánh",
+    description: "Khi có order bánh cần đi lấy hàng, hoặc order bánh của quán bạn đang được giao",
+    appliesTo: ({ user }) => isBakeryShipper(user) || can(user, "BAKERY_ORDERS", "RECEIVE"),
+  },
+  BAKERY_ORDER_FINISHED: {
+    group: "Order bánh",
+    label: "Order bánh đã nhận hoặc bị huỷ",
+    description: "Khi quán đã nhận hàng, hoặc huỷ order bánh đặt với tiệm bánh của bạn",
+    appliesTo: ({ user }) => can(user, "BAKERY_ORDERS", "CONFIRM"),
   },
   EXPENSE_PROPOSAL_CREATED: {
     group: "Đề xuất chi",
@@ -82,6 +115,15 @@ export async function orderApproverIds(): Promise<string[]> {
         OR: [{ isSystem: true }, { permissions: { hasEvery: ["ORDERS.APPROVE", SCOPE_ALL_CODE] } }],
       },
     },
+    select: { id: true },
+  });
+  return users.map((u) => u.id);
+}
+
+/** Mọi tài khoản nhận thông báo "order bánh cần vận chuyển". Cùng điều kiện với isBakeryShipper. */
+export async function bakeryShipperIds(): Promise<string[]> {
+  const users = await prisma.user.findMany({
+    where: { role: { isSystem: false, permissions: { hasEvery: ["BAKERY_ORDERS.PICKUP", SCOPE_ALL_CODE] } } },
     select: { id: true },
   });
   return users.map((u) => u.id);
@@ -214,6 +256,111 @@ export const orderNotifications = {
       title: "Đơn hàng đã bị huỷ",
       body: `${actor.name} đã huỷ đơn ${order.code}.`,
       href: `/orders/${order.id}`,
+    });
+  },
+};
+
+/**
+ * Một order bánh có HAI phía: quán đặt (`shopUserId`) và tiệm bánh nhận (`supplier.bakeryUserId`), cộng
+ * người vận chuyển khi tiệm bánh chọn cần vận chuyển. Mỗi bước báo cho phía CÒN LẠI. Không báo cho
+ * `createdById`: admin đặt hộ quán là chuyện thường, mà người cần biết tiệm bánh đã trả lời là quán.
+ */
+interface BakeryOrderRef {
+  id: string;
+  code: string;
+  shopUserId: string;
+  shopUser: { name: string };
+  supplier: { name: string; bakeryUserId: string | null };
+  deliveryOn: Date;
+}
+
+const bakeryOrderHref = (order: BakeryOrderRef) => `/bakery-orders/${order.id}`;
+
+/** Ngày giao lưu ở cột DATE (00:00 UTC) nên đọc theo UTC, không theo giờ máy. */
+function formatDeliveryOn(date: Date): string {
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${date.getUTCFullYear()}`;
+}
+
+export const bakeryOrderNotifications = {
+  created(order: BakeryOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "BAKERY_ORDER_CREATED",
+      recipientIds: [order.supplier.bakeryUserId],
+      actorId: actor.id,
+      title: "Order bánh mới",
+      body: `${order.shopUser.name} đặt order ${order.code}, giao ngày ${formatDeliveryOn(order.deliveryOn)}.`,
+      href: bakeryOrderHref(order),
+    });
+  },
+
+  /** Đơn cần vận chuyển thì báo thêm người vận chuyển đi lấy hàng — tách lời gọi để tiêu đề nói đúng việc của họ. */
+  confirmed(order: BakeryOrderRef & { needsDelivery: boolean }, actor: AuthUser) {
+    notifyInBackground({
+      type: "BAKERY_ORDER_RESPONDED",
+      recipientIds: [order.shopUserId],
+      actorId: actor.id,
+      title: "Order bánh đã được xác nhận",
+      body: order.needsDelivery
+        ? `${order.supplier.name} đã xác nhận order ${order.code}, chờ người vận chuyển lấy hàng.`
+        : `${order.supplier.name} đã xác nhận order ${order.code}. Quán nhận hàng trực tiếp, nhớ xác nhận SL nhận.`,
+      href: bakeryOrderHref(order),
+    });
+    if (order.needsDelivery) {
+      notifyInBackground({
+        type: "BAKERY_ORDER_DELIVERY",
+        recipientIds: bakeryShipperIds,
+        actorId: actor.id,
+        title: "Order bánh cần vận chuyển",
+        body: `Lấy order ${order.code} ở ${order.supplier.name} giao cho ${order.shopUser.name}, ngày ${formatDeliveryOn(order.deliveryOn)}.`,
+        href: bakeryOrderHref(order),
+      });
+    }
+  },
+
+  rejected(order: BakeryOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "BAKERY_ORDER_RESPONDED",
+      recipientIds: [order.shopUserId],
+      actorId: actor.id,
+      title: "Order bánh bị từ chối",
+      body: `${order.supplier.name} đã từ chối order ${order.code}.`,
+      href: bakeryOrderHref(order),
+    });
+  },
+
+  pickedUp(order: BakeryOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "BAKERY_ORDER_DELIVERY",
+      recipientIds: [order.shopUserId],
+      actorId: actor.id,
+      title: "Order bánh đang được giao",
+      body: `${actor.name} đã lấy order ${order.code} ở ${order.supplier.name}. Nhận hàng xong nhớ xác nhận SL nhận.`,
+      href: bakeryOrderHref(order),
+    });
+  },
+
+  received(order: BakeryOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "BAKERY_ORDER_FINISHED",
+      recipientIds: [order.supplier.bakeryUserId],
+      actorId: actor.id,
+      title: "Quán đã nhận order bánh",
+      body: `${order.shopUser.name} đã nhận order ${order.code}.`,
+      href: bakeryOrderHref(order),
+    });
+  },
+
+  /** Chỉ huỷ được khi tiệm bánh chưa xác nhận, nên chỉ cần báo tiệm bánh — người vận chuyển chưa được gọi. */
+  cancelled(order: BakeryOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "BAKERY_ORDER_FINISHED",
+      recipientIds: [order.supplier.bakeryUserId],
+      actorId: actor.id,
+      title: "Order bánh đã bị huỷ",
+      body: `${order.shopUser.name} đã huỷ order ${order.code}.`,
+      href: bakeryOrderHref(order),
     });
   },
 };

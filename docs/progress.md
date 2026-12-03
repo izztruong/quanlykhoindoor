@@ -47,6 +47,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Order bánh: thông báo ở mọi bước (đặt, xác nhận/từ chối, cần vận chuyển, đang giao, đã nhận, huỷ) — CHỈ ở `dev`, có migration, CHƯA thử trên máy
+Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 4 luồng trên `kho_db` (11 thông báo đúng người nhận, đã dọn). Cần OTA để màn Thông báo có icon riêng.
+
 ### Danh sách phiếu kiểm: cột Ghi chú xuống dòng — CHỈ ở `dev`, CHƯA bấm thử
 Chỉ web. Đã kiểm: typecheck + lint web.
 

@@ -699,7 +699,11 @@ export type NotificationType =
   | "ORDER_CANCELLED"
   | "EXPENSE_PROPOSAL_CREATED"
   | "EXPENSE_PROPOSAL_DECIDED"
-  | "EXPENSE_PROPOSAL_PAID";
+  | "EXPENSE_PROPOSAL_PAID"
+  | "BAKERY_ORDER_CREATED"
+  | "BAKERY_ORDER_RESPONDED"
+  | "BAKERY_ORDER_DELIVERY"
+  | "BAKERY_ORDER_FINISHED";
 
 /** Tên `AppNotification` để khỏi đụng kiểu `Notification` toàn cục của DOM/expo-notifications. */
 export interface AppNotification {

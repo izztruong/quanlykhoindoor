@@ -3,6 +3,7 @@ import { prisma } from "../../config/db";
 import { requirePermission } from "../../middleware/auth";
 import { parsePagination } from "../../utils/pagination";
 import { parseDateOnly, vnDayStartMs } from "../../utils/vnTime";
+import { bakeryOrderNotifications } from "../notifications/notifications.service";
 import {
   bakeryOrderConfirmSchema,
   bakeryOrderCreateSchema,
@@ -30,6 +31,9 @@ import {
  * Đơn bánh: quán đặt → tiệm bánh xác nhận → vận chuyển lấy hàng → quán nhận (tự sinh phiếu nhập kho).
  * Mỗi bước là một route riêng mang quyền TƯỜNG MINH, vì POST cho mọi bước mà suy quyền theo method
  * thì bước nào cũng thành ADD.
+ *
+ * Thông báo gắn ở đây, SAU khi service đã commit (service trả về đơn đọc lại sau transaction) — xem
+ * `notifyInBackground`. Admin sửa SL nhận (PUT /:id/received) cố ý không báo: đó là chỉnh sổ sách.
  */
 export const bakeryOrdersRouter = Router();
 
@@ -80,30 +84,41 @@ bakeryOrdersRouter.get("/:id", requirePermission("BAKERY_ORDERS", "VIEW"), async
 
 bakeryOrdersRouter.post("/", requirePermission("BAKERY_ORDERS", "ADD"), async (req, res) => {
   const data = bakeryOrderCreateSchema.parse(req.body);
-  res.status(201).json(await createBakeryOrder(data, req.user));
+  const order = await createBakeryOrder(data, req.user);
+  if (req.user) bakeryOrderNotifications.created(order, req.user);
+  res.status(201).json(order);
 });
 
 bakeryOrdersRouter.post("/:id/confirm", requirePermission("BAKERY_ORDERS", "CONFIRM"), async (req, res) => {
   const data = bakeryOrderConfirmSchema.parse(req.body);
-  res.json(await confirmBakeryOrder(req.params.id as string, data, req.user));
+  const order = await confirmBakeryOrder(req.params.id as string, data, req.user);
+  if (req.user) bakeryOrderNotifications.confirmed(order, req.user);
+  res.json(order);
 });
 
 bakeryOrdersRouter.post("/:id/reject", requirePermission("BAKERY_ORDERS", "CONFIRM"), async (req, res) => {
-  res.json(await rejectBakeryOrder(req.params.id as string, req.user));
+  const order = await rejectBakeryOrder(req.params.id as string, req.user);
+  if (req.user) bakeryOrderNotifications.rejected(order, req.user);
+  res.json(order);
 });
 
 bakeryOrdersRouter.post("/:id/cancel", requirePermission("BAKERY_ORDERS", "CANCEL"), async (req, res) => {
-  res.json(await cancelBakeryOrder(req.params.id as string, req.user));
+  const order = await cancelBakeryOrder(req.params.id as string, req.user);
+  if (req.user) bakeryOrderNotifications.cancelled(order, req.user);
+  res.json(order);
 });
 
 bakeryOrdersRouter.post("/:id/pickup", requirePermission("BAKERY_ORDERS", "PICKUP"), async (req, res) => {
   const data = bakeryOrderStepSchema.parse(req.body);
-  res.json(await pickUpBakeryOrder(req.params.id as string, data, req.user));
+  const order = await pickUpBakeryOrder(req.params.id as string, data, req.user);
+  if (req.user) bakeryOrderNotifications.pickedUp(order, req.user);
+  res.json(order);
 });
 
 bakeryOrdersRouter.post("/:id/receive", requirePermission("BAKERY_ORDERS", "RECEIVE"), async (req, res) => {
   const data = bakeryOrderReceiveSchema.parse(req.body);
   const { order, affectedCostChecks } = await receiveBakeryOrder(req.params.id as string, data, req.user);
+  if (req.user) bakeryOrderNotifications.received(order, req.user);
   res.json({ ...order, affectedCostChecks });
 });
 

@@ -22,6 +22,10 @@ const TYPE_ICON: Record<NotificationType, IoniconName> = {
   EXPENSE_PROPOSAL_CREATED: "document-text",
   EXPENSE_PROPOSAL_DECIDED: "shield-checkmark",
   EXPENSE_PROPOSAL_PAID: "cash",
+  BAKERY_ORDER_CREATED: "storefront",
+  BAKERY_ORDER_RESPONDED: "checkmark-circle",
+  BAKERY_ORDER_DELIVERY: "bicycle",
+  BAKERY_ORDER_FINISHED: "bag-check",
 };
 
 export default function NotificationsScreen() {
@@ -97,7 +101,7 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
     <Card style={unread ? styles.cardUnread : styles.cardRead}>
       <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <View style={[styles.icon, unread && styles.iconUnread]}>
-          <Ionicons name={TYPE_ICON[item.type]} size={18} color={unread ? colors.primary : colors.textFaint} />
+          <Ionicons name={TYPE_ICON[item.type] ?? "notifications"} size={18} color={unread ? colors.primary : colors.textFaint} />
         </View>
         <View style={styles.content}>
           <View style={styles.titleRow}>
