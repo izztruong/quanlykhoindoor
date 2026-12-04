@@ -286,9 +286,13 @@ export function aggregateSoldCells(rows: PosOrderLogRow[], pickedKeys: Set<strin
  * Chỉ là MẶC ĐỊNH chứ không phải luật cứng — giao diện liệt kê mọi tổ hợp có trong file kèm số dòng và
  * tổng SL để người dùng tự soát. POS thêm loại thao tác mới thì nó hiện ra ở đó, chưa tích sẵn, chứ
  * không âm thầm lọt vào hay bị bỏ qua.
+ *
+ * Nhóm có **Loại log TRỐNG** cố ý không tích: lúc gộp đơn, POS ghi lại toàn bộ món của đơn bị gộp
+ * thành một loạt "Thêm món" không có Loại log, NGOÀI các dòng "Gộp đơn" bỏ/thêm vốn đã tự cân nhau —
+ * tích nó là cả đơn bị đếm hai lần (đo trên nhật ký T11/2026: thừa đúng 17 ly của một lần gộp).
  */
 const DEFAULT_SOLD_ACTIONS = ["them mon", "bo mon"];
 
-export function isDefaultSoldGroup(group: { actionType: string }): boolean {
-  return DEFAULT_SOLD_ACTIONS.includes(normalizeHeader(group.actionType));
+export function isDefaultSoldGroup(group: { logType: string; actionType: string }): boolean {
+  return group.logType.trim() !== "" && DEFAULT_SOLD_ACTIONS.includes(normalizeHeader(group.actionType));
 }

@@ -30,11 +30,16 @@ export interface SplitPosName {
 /**
  * Số lượng topping trong ngoặc. Theo quy ước số của repo (`lib/excelParse.ts` → `parseNumber`):
  * dấu chấm LÀ thập phân, dấu phẩy cũng được nhận, không có phân cách nghìn.
- * Trả `null` khi không phải một số dương — khi đó mục đó không được coi là topping.
+ *
+ * Nhận cả số ÂM và trả về TRỊ TUYỆT ĐỐI: ở lượt "Bỏ món" POS ghi topping âm ngay trong ngoặc
+ * (`Shan sen vàng (Thạch Dừa (-1))`). Chỉ nhận số dương là cả tên không tách được, lượt bỏ không khớp
+ * lượt thêm nào nên KHÔNG bị trừ — cả món gốc lẫn topping bị đếm thừa (đo trên nhật ký T11/2026). Dấu
+ * do số lượng của DÒNG quyết định, xem `posOrderLog.ts`.
+ * Trả `null` khi không phải một số khác 0 — khi đó mục đó không được coi là topping.
  */
 function parseToppingQuantity(raw: string): number | null {
-  if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return null;
-  const value = Number(raw.replace(",", "."));
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(raw)) return null;
+  const value = Math.abs(Number(raw.replace(",", ".")));
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 

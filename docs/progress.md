@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-03
+Cập nhật: 2026-12-04
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Doanh số POS: nhập file hoá đơn JSON của iPOS + sửa 2 lỗi đếm thừa ở nhật ký order — CHỈ ở `dev`, CHƯA bấm thử trên trình duyệt
+Chỉ web. Đã kiểm: typecheck + lint web; file Việt Trì T11 đọc ra 18.978 = báo cáo nhóm hàng iPOS ở cả 59 món; nhật ký sau sửa 19.000 (trước 19.023). Chưa nhập thử vào DB.
 
 ### Order bánh: thông báo ở mọi bước (đặt, xác nhận/từ chối, cần vận chuyển, đang giao, đã nhận, huỷ) — ĐÃ lên `staging` + `main` + OTA Android/iOS (03/12), có migration, CHƯA thử trên máy
 Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 4 luồng trên `kho_db` (11 thông báo đúng người nhận, đã dọn).

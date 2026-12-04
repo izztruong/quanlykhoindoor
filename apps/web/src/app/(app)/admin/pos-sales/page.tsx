@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { ManualEntry } from "@/components/posSales/ManualEntry";
+import { PosInvoiceJsonModal } from "@/components/posSales/PosInvoiceJsonModal";
 import { PosMappingEditor } from "@/components/posSales/PosMappingEditor";
 import {
   useDeletePosSaleDay,
@@ -68,6 +69,9 @@ export default function PosSalesPage() {
   const [posLogOpen, setPosLogOpen] = useState(false);
   const [posLog, setPosLog] = useState<PosOrderLogParseResult | null>(null);
   const [posLogPicked, setPosLogPicked] = useState<Set<string>>(new Set());
+
+  // Đường nhập CHÍNH: file hoá đơn JSON của iPOS. Tự giữ state trong component riêng.
+  const [invoiceJsonOpen, setInvoiceJsonOpen] = useState(false);
 
   async function downloadTemplate() {
     const workbook = new ExcelJS.Workbook();
@@ -272,8 +276,8 @@ export default function PosSalesPage() {
       <div>
         <h1 className="text-xl font-semibold text-slate-800">Doanh số POS</h1>
         <p className="text-sm text-slate-500">
-          Hai đường nhập: <strong>file Excel</strong> xuất từ POS (có giờ từng đơn, chính xác nhất) hoặc{" "}
-          <strong>gõ tay theo ca</strong> khi xuất file mất công. Cả hai đều lưu ở mức <strong>giờ</strong> rồi cắt ca theo
+          Nhập bằng <strong>file hoá đơn JSON</strong> xuất từ iPOS (chính xác nhất — khớp báo cáo nhóm hàng của iPOS),
+          file nhật ký order hoặc file Excel mẫu (dự phòng), hoặc <strong>gõ tay theo ca</strong> khi xuất file mất công. Mọi đường đều lưu ở mức <strong>giờ</strong> rồi cắt ca theo
           cấu hình, nên đổi khung giờ ca về sau không phải nhập lại. Nhập lại là <strong>ghi đè</strong>, không cộng dồn.
         </p>
       </div>
@@ -296,9 +300,14 @@ export default function PosSalesPage() {
               ))}
             </Select>
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2 md:col-span-2">
+            <Button type="button" onClick={() => setInvoiceJsonOpen(true)}>
+              <Upload size={14} />
+              Nhập file hoá đơn iPOS (JSON)
+            </Button>
             <Button
               type="button"
+              variant="secondary"
               onClick={() => {
                 setResult(null);
                 setParseErrors([]);
@@ -322,7 +331,7 @@ export default function PosSalesPage() {
               }}
             >
               <Upload size={14} />
-              Nhập từ file POS
+              Nhập nhật ký order
             </Button>
           </div>
         </CardBody>
@@ -466,6 +475,14 @@ export default function PosSalesPage() {
         </Modal>
       )}
 
+      {invoiceJsonOpen && (
+        <PosInvoiceJsonModal
+          userId={userId}
+          shopName={users.find((u) => u.id === userId)?.name}
+          onClose={() => setInvoiceJsonOpen(false)}
+        />
+      )}
+
       {posLogOpen && (
         <Modal title="Nhập từ file POS (nhật ký order)" onClose={() => setPosLogOpen(false)}>
           <div className="flex flex-col gap-3">
@@ -485,9 +502,10 @@ export default function PosSalesPage() {
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium text-slate-700">Loại thao tác nào tính là đã bán?</p>
                 <p className="text-xs text-slate-500">
-                  File là nhật ký thao tác trên đơn, không phải danh sách món đã bán. Mặc định chỉ tích{" "}
-                  <strong>Thêm món</strong> — soát lại danh sách dưới đây, nếu POS ghi món khách huỷ bằng một loại khác thì
-                  đừng tích loại đó.
+                  File là nhật ký thao tác trên đơn, không phải danh sách món đã bán. Mặc định tích{" "}
+                  <strong>Thêm món</strong> và <strong>Bỏ món</strong>, trừ nhóm có Loại log trống (POS ghi lại cả đơn lúc gộp
+                  đơn, tích vào là đếm hai lần). Nhật ký vẫn tính cả đơn bị huỷ nguyên đơn, nên số thường cao hơn báo cáo
+                  iPOS một chút — có file hoá đơn JSON thì dùng file đó.
                 </p>
                 <table className="w-full border-collapse text-sm">
                   <thead>
