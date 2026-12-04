@@ -173,13 +173,13 @@ model Unit {
 enum FinishedGoodCategory {
   TRA
   DAV
+  // Bánh bán qua POS — doanh thu, khuyến mãi và % chi phí bánh của Check Cost có cột riêng, tách khỏi ĐAV.
+  BANH
   // Vật tư/đồ đã pha chế sẵn cần kiểm kê vật lý (ly, ống hút, nắp, nước pha sẵn...) —
   // khác với TRA/DAV vốn là món bán qua POS, chỉ dùng để tính doanh thu Check Cost.
   THANH_PHAM
 }
 
-  // Bánh bán qua POS — doanh thu, khuyến mãi và % chi phí bánh của Check Cost có cột riêng, tách khỏi ĐAV.
-  BANH
 // Catalog of "đồ thành phẩm" (prepared/finished items and supplies checked
 // alongside raw materials in a phiếu kiểm kê) — independent of Product, since
 // many of these (cups, straws, lids, brewed liquids) aren't raw-material SKUs.
@@ -334,14 +334,14 @@ enum ProductType {
   // Nguyên vật liệu tiêu hao (rau thơm, lá…): vẫn kiểm kê/nhập kho nhưng KHÔNG vào chi phí Check Cost.
   NVL_TIEU_HAO
   COC_TAKE
+  // BANH → "Chi phí bánh", DO_AN_VAT → "Chi phí ĐAV" trên khối tổng hợp Check Cost.
   BANH
+  DO_AN_VAT
   DUNG_CU
   KHAC
 }
 
-  // BANH → "Chi phí bánh", DO_AN_VAT → "Chi phí ĐAV" trên khối tổng hợp Check Cost.
 model Product {
-  DO_AN_VAT
   id             String       @id @default(cuid())
   code           String       @unique
   name           String
@@ -883,13 +883,13 @@ model CostCheck {
   // Khuyến mãi/giảm giá trong kỳ, nhập tay theo nhóm — dùng tính doanh thu thuần.
   discountTra         Decimal?        @db.Decimal(18, 2)
   discountDav         Decimal?        @db.Decimal(18, 2)
+  discountBanh        Decimal?        @db.Decimal(18, 2)
   // Chốt LÚC TẠO phiếu: true = mọi giá vốn và giá bán trong phiếu đã được cộng VAT theo
   // `vatPercent` của từng hàng hoá/món (giá khai trong danh mục là giá TRƯỚC thuế).
   // Không bao giờ sửa sau khi tạo — cùng lý do với `reportSnapshot` ngay dưới. Phiếu lập
   // trước khi có cột này đọc ra `false`, đúng với cách chúng đã được tính.
   useVat              Boolean         @default(false)
   // Huỷ mềm — giữ lại lịch sử thay vì xoá hẳn, vd khi phiếu kiểm kê/huỷ/điều chuyển gốc
-  discountBanh        Decimal?        @db.Decimal(18, 2)
   // bị sửa và admin muốn tạo lại phiếu Check Cost khác thay cho phiếu này.
   status              CostCheckStatus @default(ACTIVE)
   createdById         String?

@@ -355,12 +355,12 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   ("Thạch matcha" vs "Thạch Matcha").
 
 - **`utils/crudFactory.ts`** sinh nguyên router CRUD cho danh mục (`resource`, `publicRead`, `filterFields`, `bulkImportKey`, mặc định `orderBy: { name: "asc" }`). Thêm danh mục mới thì dùng nó, đừng viết tay.
-- **Check Cost chốt cứng số liệu**: `CostCheck.reportSnapshot` ghi lúc tạo phiếu, nên sửa giá vốn hay công thức về sau không làm đổi phiếu đã tạo. Vì vậy khi sửa/xoá phiếu kiểm kê, huỷ, điều chuyển **phải gọi `utils/costCheckImpact.ts`** để cảnh báo admin tạo lại phiếu Check Cost bị ảnh hưởng.
-- **Đánh dấu muộn chốt lúc tạo**: `dueAt`/`isLate` đóng dấu ngay khi tạo bản ghi, không tính lại lúc hiển thị — nhờ đó lọc được bằng SQL và đổi lịch không viết lại lịch sử. Kỳ của phiếu kiểm suy từ `checkedAt` (quán tự khai), còn hạn lấy từ lịch admin đặt; đo muộn bằng `createdAt` vì hai cột kia người dùng sửa được. Bản ghi chưa từng được đánh giá thì `dueAt = null` và hiển thị **chấm xám**, không phải xanh.
-- **Include cho danh sách tách khỏi include cho chi tiết**: `salesOrderListInclude` cố ý nhẹ hơn `salesOrderDetailInclude`. Dùng chung từng làm payload danh sách phình lên 187 KB cho 20 đơn.
 - **Khối tổng hợp Check Cost có MỐC ĐỔI NGHĨA**: phiếu chốt sau khi tách ĐAV/Bánh có `revenueBanh`/`*Banh` (doanh thu bánh =
   món nhóm `BANH`, chi phí bánh = hàng loại `BANH`, chi phí ĐAV = hàng loại `DO_AN_VAT`); phiếu cũ KHÔNG có `*Banh` và `*Dav`
   của nó gộp cả bánh. Web/mobile chọn bố cục theo `revenueBanh !== undefined`; tool MCP `get_cost_check` trả nguyên `summary`.
+- **Check Cost chốt cứng số liệu**: `CostCheck.reportSnapshot` ghi lúc tạo phiếu, nên sửa giá vốn hay công thức về sau không làm đổi phiếu đã tạo. Vì vậy khi sửa/xoá phiếu kiểm kê, huỷ, điều chuyển **phải gọi `utils/costCheckImpact.ts`** để cảnh báo admin tạo lại phiếu Check Cost bị ảnh hưởng.
+- **Đánh dấu muộn chốt lúc tạo**: `dueAt`/`isLate` đóng dấu ngay khi tạo bản ghi, không tính lại lúc hiển thị — nhờ đó lọc được bằng SQL và đổi lịch không viết lại lịch sử. Kỳ của phiếu kiểm suy từ `checkedAt` (quán tự khai), còn hạn lấy từ lịch admin đặt; đo muộn bằng `createdAt` vì hai cột kia người dùng sửa được. Bản ghi chưa từng được đánh giá thì `dueAt = null` và hiển thị **chấm xám**, không phải xanh.
+- **Include cho danh sách tách khỏi include cho chi tiết**: `salesOrderListInclude` cố ý nhẹ hơn `salesOrderDetailInclude`. Dùng chung từng làm payload danh sách phình lên 187 KB cho 20 đơn.
 - **Độ trễ Neon**: gộp nhiều lệnh ghi thành một `UPDATE ... FROM (VALUES ...)` (xem `salesOrders.service.ts`) và đặt `$transaction(ops, { timeout: 20000 })` — mặc định 5 giây không đủ cho đơn nhiều dòng.
 
 ### Múi giờ — đã gây sai lệch dữ liệu thật
