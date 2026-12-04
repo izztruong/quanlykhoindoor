@@ -47,6 +47,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### App: nút "Tổng hợp đơn" ở danh sách Order bánh — CHỈ ở `dev`, CHƯA thử trên máy, CHƯA OTA
+Tổng SL đặt từng bánh (chia theo quán) của mọi đơn khớp bộ lọc màn danh sách; đơn huỷ không cộng trừ khi lọc "Đã huỷ". Chỉ app, không đổi server.
+Đã kiểm: typecheck + `expo export`; script gọi API thật trên `kho_dev_copy` với 5 bộ lọc, khớp SQL cộng tay. Đã dọn.
+
 ### Doanh số POS: nhập file hoá đơn JSON của iPOS + sửa 2 lỗi đếm thừa ở nhật ký order — ĐÃ lên `staging` + `main` (04/12), CHƯA bấm thử trên trình duyệt
 Chỉ web. Đã kiểm: typecheck + lint web; file Việt Trì T11 đọc ra 18.978 = báo cáo nhóm hàng iPOS ở cả 59 món; nhật ký sau sửa 19.000 (trước 19.023). Chưa nhập thử vào DB.
 

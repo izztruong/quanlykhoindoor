@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
+import { BakeryOrderSummarySheet } from "@/components/bakeryOrders/BakeryOrderSummarySheet";
 import { DateRangeFilter, currentMonthRange, formatRangeLabel } from "@/components/filters/DateRangeFilter";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { FilterSheet } from "@/components/filters/FilterSheet";
@@ -48,12 +50,15 @@ export default function BakeryOrdersScreen() {
   const { applied, draft } = filter;
 
   const { data: shops = [] } = useUserOptions({ scope: "shopOnly", enabled: scopeAll });
-  const list = useInfiniteList<BakeryOrder>(["bakery-orders"], "/bakery-orders", {
+  // Một bộ tham số dùng chung cho danh sách và tấm "Tổng hợp đơn" — để tổng luôn khớp đúng các đơn đang thấy.
+  const listParams = {
     status: applied.status || undefined,
     shopUserId: applied.shopUserId || undefined,
     from: applied.byDate ? applied.range.from : undefined,
     to: applied.byDate ? applied.range.to : undefined,
-  });
+  };
+  const list = useInfiniteList<BakeryOrder>(["bakery-orders"], "/bakery-orders", listParams);
+  const [summaryOpen, setSummaryOpen] = useState(false);
 
   const summary: string[] = [];
   if (applied.byDate) summary.push(`Lập ${formatRangeLabel(applied.range)}`);
@@ -67,14 +72,23 @@ export default function BakeryOrdersScreen() {
       <FilterBar summary={summary} activeCount={filter.activeCount} onOpen={filter.openSheet} />
       <View style={styles.summaryRow}>
         <Text style={styles.summary}>Tổng {list.total} đơn</Text>
-        {can("BAKERY_ORDERS", "ADD") ? (
+        <View style={styles.actions}>
           <Button
-            title="Đặt bánh"
+            title="Tổng hợp đơn"
             size="sm"
-            icon={<Ionicons name="add" size={16} color={colors.onPrimary} />}
-            onPress={() => router.push("/bakery-orders/new")}
+            variant="secondary"
+            icon={<Ionicons name="calculator-outline" size={16} color={colors.text} />}
+            onPress={() => setSummaryOpen(true)}
           />
-        ) : null}
+          {can("BAKERY_ORDERS", "ADD") ? (
+            <Button
+              title="Đặt bánh"
+              size="sm"
+              icon={<Ionicons name="add" size={16} color={colors.onPrimary} />}
+              onPress={() => router.push("/bakery-orders/new")}
+            />
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -140,6 +154,13 @@ export default function BakeryOrdersScreen() {
           />
         ) : null}
       </FilterSheet>
+
+      <BakeryOrderSummarySheet
+        visible={summaryOpen}
+        onClose={() => setSummaryOpen(false)}
+        filter={listParams}
+        filterLabel={summary.join(" · ")}
+      />
     </>
   );
 }
@@ -148,6 +169,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   header: { gap: spacing.md, marginBottom: spacing.xs },
   summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+  actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   summary: { fontSize: fontSize.sm, color: colors.textMuted },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   switchLabel: { fontSize: fontSize.sm, fontWeight: "600", color: colors.textMuted },

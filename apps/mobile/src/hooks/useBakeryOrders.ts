@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
-import type { AffectedCostCheck, BakeryOrder } from "@/types";
+import { type BakeryOrderWithItems, summarizeBakeryOrders } from "@/lib/bakeryOrder";
+import type { AffectedCostCheck, BakeryOrder, PagedResult } from "@/types";
 
 /** Chép từ apps/web/src/hooks/useBakeryOrders.ts — đổi một bên phải đổi bên kia. */
 export interface BakeryOrderCreateInput {
@@ -20,6 +21,40 @@ export interface BakeryOrderOptions {
 }
 
 type WithAffected = BakeryOrder & { affectedCostChecks: AffectedCostCheck[] };
+
+/** Bộ lọc của màn danh sách — đúng các tham số đang truyền cho useInfiniteList. */
+export interface BakeryOrderSummaryFilter {
+  status?: string;
+  shopUserId?: string;
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Tổng từng bánh của MỌI đơn khớp bộ lọc màn danh sách (không chỉ các trang đã cuộn tới) — lặp trang 500
+ * tới hết. Key nằm dưới ["bakery-orders"] nên mọi bước xác nhận/huỷ/nhận đang invalidate sẵn cũng làm mới.
+ */
+export function useBakeryOrderSummary(filter: BakeryOrderSummaryFilter, enabled: boolean) {
+  return useQuery({
+    queryKey: ["bakery-orders", "summary", filter],
+    enabled,
+    queryFn: async () => {
+      const pageSize = 500;
+      const all: BakeryOrderWithItems[] = [];
+      for (let page = 1; ; page++) {
+        const res = await api.get<PagedResult<BakeryOrderWithItems>>("/bakery-orders", {
+          ...filter,
+          withItems: 1,
+          page,
+          pageSize,
+        });
+        all.push(...res.items);
+        if (res.items.length < pageSize || all.length >= res.total) break;
+      }
+      return summarizeBakeryOrders(all, filter.status);
+    },
+  });
+}
 
 export function useBakeryOrder(id: string) {
   return useQuery({
