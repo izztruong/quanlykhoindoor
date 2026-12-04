@@ -72,7 +72,7 @@ export interface Unit {
   name: string;
 }
 
-export type ProductType = "NVL" | "NVL_TIEU_HAO" | "COC_TAKE" | "BANH" | "DUNG_CU" | "KHAC";
+export type ProductType = "NVL" | "NVL_TIEU_HAO" | "COC_TAKE" | "BANH" | "DO_AN_VAT" | "DUNG_CU" | "KHAC";
 
 export interface Product {
   id: string;
@@ -249,7 +249,7 @@ export interface PurchaseSummaryRow {
   amount: number;
 }
 
-export type FinishedGoodCategory = "TRA" | "DAV" | "THANH_PHAM";
+export type FinishedGoodCategory = "TRA" | "DAV" | "BANH" | "THANH_PHAM";
 
 export interface FinishedGoodItem {
   id: string;
@@ -410,24 +410,35 @@ export interface CostCheckReportRow {
   variance: number;
 }
 
+/**
+ * Các trường `*Banh` chỉ có ở phiếu chốt SAU khi tách ĐAV/Bánh. Phiếu cũ không có chúng, và `*Dav`
+ * của phiếu cũ mang nghĩa gộp (bánh + đồ ăn vặt) — hiện bố cục cũ, đừng điền 0 vào dòng Bánh.
+ */
 export interface CostCheckFinancialSummary {
   revenueTra: number;
   revenueDav: number;
+  revenueBanh?: number;
   revenueTotal: number;
   discountTra: number;
   discountDav: number;
+  discountBanh?: number;
   discountTotal: number;
   netRevenueTra: number;
   netRevenueDav: number;
+  netRevenueBanh?: number;
   netRevenueTotal: number;
   expectedNvlTra: number;
   expectedNvlTraPct: number;
   expectedDav: number;
   expectedDavPct: number;
+  expectedBanh?: number;
+  expectedBanhPct?: number;
   actualNvlTra: number;
   actualNvlTraPct: number;
   actualDav: number;
   actualDavPct: number;
+  actualBanh?: number;
+  actualBanhPct?: number;
   cupsStraws: number;
   cupsStrawsPct: number;
   actualCostTraValue: number;
@@ -450,6 +461,7 @@ export interface CostCheck {
   note?: string | null;
   discountTra?: string | number | null;
   discountDav?: string | number | null;
+  discountBanh?: string | number | null;
   /** Phiếu lập với cờ "Dùng VAT": mọi số tiền trong financialSummary đã cộng VAT. Chốt lúc tạo. */
   useVat?: boolean;
   status: CostCheckStatus;

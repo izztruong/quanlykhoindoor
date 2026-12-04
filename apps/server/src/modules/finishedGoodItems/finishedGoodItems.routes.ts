@@ -6,9 +6,9 @@ const schema = z.object({
   code: z.string().min(1),
   name: z.string().min(1),
   unitId: z.string().min(1),
-  // TRA/DAV dùng tách doanh thu/chi phí trong Check Cost; THANH_PHAM là vật tư/đồ pha
+  // TRA/DAV/BANH dùng tách doanh thu/chi phí trong Check Cost; THANH_PHAM là vật tư/đồ pha
   // sẵn cần kiểm kê vật lý (không tính doanh thu). Giá bán dùng tính doanh thu.
-  category: z.enum(["TRA", "DAV", "THANH_PHAM"]).optional(),
+  category: z.enum(["TRA", "DAV", "BANH", "THANH_PHAM"]).optional(),
   sellingPrice: z.coerce.number().nonnegative().optional(),
   // VAT tính theo PHẦN TRĂM (8 = 8%), không phải hệ số. Để trống = chưa khai = Check Cost coi như 0%.
   // Chỉ có tác dụng với phiếu Check Cost lập khi bật cờ "Dùng VAT".

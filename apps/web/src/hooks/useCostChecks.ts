@@ -13,6 +13,7 @@ export interface CostCheckCreateInput {
   note?: string;
   discountTra?: number;
   discountDav?: number;
+  discountBanh?: number;
   /** Cộng VAT vào giá vốn và giá bán khi tính phiếu. Server chốt cứng vào phiếu, mặc định false. */
   useVat?: boolean;
 }

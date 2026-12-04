@@ -9,7 +9,7 @@ import type { PosSaleRow } from "./posSales.schemas";
 export { parseDateOnly };
 
 /**
- * Chặn ở SERVER, không chỉ ẩn trên giao diện: POS chỉ bán món (TRA/DAV), còn THANH_PHAM là đồ pha sẵn
+ * Chặn ở SERVER, không chỉ ẩn trên giao diện: POS chỉ bán món (TRA/DAV/BANH), còn THANH_PHAM là đồ pha sẵn
  * đếm ở phiếu kiểm kê quán. Dữ liệu thật đã có 12 dòng Check Cost ghi nhầm đồ thành phẩm thành món đã
  * bán, vì hai tên chỉ khác nhau chữ hoa ("Thạch matcha" vs "Thạch Matcha").
  *

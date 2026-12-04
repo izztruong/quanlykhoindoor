@@ -35,15 +35,52 @@ function varianceVsTheoreticalPct(row: { theoretical: number; actualUsed: number
   return row.theoretical !== 0 ? row.actualUsed / row.theoretical - 1 : null;
 }
 
+/**
+ * Phiếu chốt SAU khi tách ĐAV/Bánh mới có `revenueBanh`. Phiếu cũ giữ bố cục 2 cột Trà/ĐAV với nghĩa cũ
+ * (ĐAV gộp cả bánh) — điền 0 vào cột Bánh của phiếu cũ là nói sai về nó.
+ */
+function hasBanhSplit(s: CostCheckFinancialSummary): boolean {
+  return s.revenueBanh !== undefined;
+}
+
+/** Bảng doanh thu — dùng chung cho trang và sheet Excel. */
+function buildRevenueTable(s: CostCheckFinancialSummary): { columns: string[]; rows: { label: string; values: number[] }[] } {
+  const split = hasBanhSplit(s);
+  const pick = (tra: number, dav: number, banh: number | undefined, total: number) =>
+    split ? [tra, dav, banh ?? 0, total] : [tra, dav, total];
+  return {
+    columns: split ? ["Trà", "ĐAV", "Bánh", "Tổng"] : ["Trà", "ĐAV", "Tổng"],
+    rows: [
+      { label: "Tổng doanh thu", values: pick(s.revenueTra, s.revenueDav, s.revenueBanh, s.revenueTotal) },
+      { label: "Khuyến mãi", values: pick(s.discountTra, s.discountDav, s.discountBanh, s.discountTotal) },
+      { label: "Doanh thu thuần", values: pick(s.netRevenueTra, s.netRevenueDav, s.netRevenueBanh, s.netRevenueTotal) },
+    ],
+  };
+}
+
 function buildCostRatioRows(s: CostCheckFinancialSummary): CostRatioRow[] {
+  if (!hasBanhSplit(s)) {
+    return [
+      { label: "Chi phí NVL Trà dự kiến (theo công thức)", value: s.expectedNvlTra, pct: s.expectedNvlTraPct },
+      { label: "Chi phí ĐAV dự kiến (theo công thức)", value: s.expectedDav, pct: s.expectedDavPct },
+      { label: "Chi phí NVL Trà thực tế", value: s.actualNvlTra, pct: s.actualNvlTraPct },
+      { label: "Chi phí ĐAV thực tế", value: s.actualDav, pct: s.actualDavPct },
+      { label: "Cốc & ống hút thực tế", value: s.cupsStraws, pct: s.cupsStrawsPct },
+      { label: "Cost thực tế / doanh thu Trà (gồm cốc)", value: s.actualCostTraValue, pct: s.actualCostTraPct },
+      { label: "Cost thực tế / doanh thu Tổng (gồm cốc, bánh)", value: s.actualCostTotalValue, pct: s.actualCostTotalPct },
+      { label: "NVL huỷ / doanh thu thuần Trà", value: s.wasteNvlValue, pct: s.wasteNvlPct },
+    ];
+  }
   return [
     { label: "Chi phí NVL Trà dự kiến (theo công thức)", value: s.expectedNvlTra, pct: s.expectedNvlTraPct },
     { label: "Chi phí ĐAV dự kiến (theo công thức)", value: s.expectedDav, pct: s.expectedDavPct },
+    { label: "Chi phí bánh dự kiến (theo công thức)", value: s.expectedBanh ?? 0, pct: s.expectedBanhPct ?? 0 },
     { label: "Chi phí NVL Trà thực tế", value: s.actualNvlTra, pct: s.actualNvlTraPct },
     { label: "Chi phí ĐAV thực tế", value: s.actualDav, pct: s.actualDavPct },
+    { label: "Chi phí bánh thực tế", value: s.actualBanh ?? 0, pct: s.actualBanhPct ?? 0 },
     { label: "Cốc & ống hút thực tế", value: s.cupsStraws, pct: s.cupsStrawsPct },
     { label: "Cost thực tế / doanh thu Trà (gồm cốc)", value: s.actualCostTraValue, pct: s.actualCostTraPct },
-    { label: "Cost thực tế / doanh thu Tổng (gồm cốc, bánh)", value: s.actualCostTotalValue, pct: s.actualCostTotalPct },
+    { label: "Cost thực tế / doanh thu Tổng (gồm cốc, ĐAV, bánh)", value: s.actualCostTotalValue, pct: s.actualCostTotalPct },
     { label: "NVL huỷ / doanh thu thuần Trà", value: s.wasteNvlValue, pct: s.wasteNvlPct },
   ];
 }
@@ -69,11 +106,10 @@ async function exportCostCheckToExcel(costCheck: CostCheck) {
   if (costCheck.financialSummary) {
     const s = costCheck.financialSummary;
     const summarySheet = workbook.addWorksheet("Doanh thu & Chi phí");
-    summarySheet.columns = [{ width: 44 }, { width: 16 }, { width: 16 }, { width: 16 }];
-    summarySheet.addRow(["", "Trà", "ĐAV", "Tổng"]).font = { bold: true };
-    summarySheet.addRow(["Tổng doanh thu", s.revenueTra, s.revenueDav, s.revenueTotal]);
-    summarySheet.addRow(["Khuyến mãi", s.discountTra, s.discountDav, s.discountTotal]);
-    summarySheet.addRow(["Doanh thu thuần", s.netRevenueTra, s.netRevenueDav, s.netRevenueTotal]);
+    const revenue = buildRevenueTable(s);
+    summarySheet.columns = [{ width: 44 }, ...revenue.columns.map(() => ({ width: 16 }))];
+    summarySheet.addRow(["", ...revenue.columns]).font = { bold: true };
+    revenue.rows.forEach((row) => summarySheet.addRow([row.label, ...row.values]));
     summarySheet.addRow([]);
     summarySheet.addRow(["Chỉ tiêu", "Giá trị", "% trên doanh thu"]).font = { bold: true };
     buildCostRatioRows(s).forEach((row) => {
@@ -175,6 +211,8 @@ export function CostCheckDetailClient({ id }: { id: string }) {
   if (isLoading || !costCheck) {
     return <p className="text-slate-400">Đang tải...</p>;
   }
+
+  const revenueTable = costCheck.financialSummary ? buildRevenueTable(costCheck.financialSummary) : null;
 
   function handleToggleStatus() {
     if (!costCheck) return;
@@ -289,30 +327,24 @@ export function CostCheckDetailClient({ id }: { id: string }) {
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="border border-slate-200 px-4 py-2 text-left"> </th>
-                  <th className="border border-slate-200 px-4 py-2 text-right">Trà</th>
-                  <th className="border border-slate-200 px-4 py-2 text-right">ĐAV</th>
-                  <th className="border border-slate-200 px-4 py-2 text-right">Tổng</th>
+                  {revenueTable?.columns.map((column) => (
+                    <th key={column} className="border border-slate-200 px-4 py-2 text-right">
+                      {column}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td className="border border-slate-200 px-4 py-2 font-medium text-slate-700">Tổng doanh thu</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.revenueTra)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.revenueDav)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.revenueTotal)}</td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-200 px-4 py-2 font-medium text-slate-700">Khuyến mãi</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.discountTra)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.discountDav)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.discountTotal)}</td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-200 px-4 py-2 font-medium text-slate-700">Doanh thu thuần</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.netRevenueTra)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.netRevenueDav)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(costCheck.financialSummary.netRevenueTotal)}</td>
-                </tr>
+                {revenueTable?.rows.map((row) => (
+                  <tr key={row.label}>
+                    <td className="border border-slate-200 px-4 py-2 font-medium text-slate-700">{row.label}</td>
+                    {row.values.map((value, i) => (
+                      <td key={revenueTable.columns[i]} className="border border-slate-200 px-4 py-2 text-right">
+                        {formatCurrency(value)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
               </tbody>
             </table>
 

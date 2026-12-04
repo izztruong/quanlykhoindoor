@@ -7,6 +7,8 @@ export const costCheckCreateSchema = z.object({
   note: z.string().optional(),
   discountTra: z.coerce.number().nonnegative().optional(),
   discountDav: z.coerce.number().nonnegative().optional(),
+  // App cũ không gửi = không có khuyến mãi bánh, đúng như cách phiếu trước khi tách vẫn được tính.
+  discountBanh: z.coerce.number().nonnegative().optional(),
   /**
    * Cộng VAT vào giá vốn và giá bán khi tính phiếu, theo `vatPercent` của từng hàng hoá/món.
    *

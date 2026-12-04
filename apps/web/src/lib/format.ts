@@ -74,6 +74,7 @@ const productTypeLabel: Record<string, string> = {
   NVL_TIEU_HAO: "Nguyên vật liệu tiêu hao",
   COC_TAKE: "Cốc & ống hút",
   BANH: "Bánh",
+  DO_AN_VAT: "Đồ ăn vặt",
   DUNG_CU: "Dụng cụ",
   KHAC: "Khác",
 };
@@ -81,6 +82,7 @@ const productTypeLabel: Record<string, string> = {
 const finishedGoodCategoryLabel: Record<string, string> = {
   TRA: "Trà",
   DAV: "Đồ ăn vặt",
+  BANH: "Bánh",
   THANH_PHAM: "Đồ thành phẩm",
 };
 

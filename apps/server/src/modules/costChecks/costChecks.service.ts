@@ -196,6 +196,7 @@ export async function createCostCheck(data: CostCheckCreateInput, actingUser?: A
         note: data.note,
         discountTra: data.discountTra,
         discountDav: data.discountDav,
+        discountBanh: data.discountBanh,
         // Phải ghi TRƯỚC khi gọi computeCostCheckReport bên dưới: hàm đó đọc lại phiếu từ DB để
         // biết tính theo chế độ nào, chứ không nhận cờ qua tham số.
         useVat: data.useVat,
@@ -320,7 +321,7 @@ function formatVnDateTime(instant: Date): string {
 }
 
 /** Thứ tự hiển thị Loại hàng hoá, khớp enum ProductType trong schema và productTypeLabel bên web. */
-export const PRODUCT_TYPE_ORDER: ProductType[] = ["NVL", "NVL_TIEU_HAO", "COC_TAKE", "BANH", "DUNG_CU", "KHAC"];
+export const PRODUCT_TYPE_ORDER: ProductType[] = ["NVL", "NVL_TIEU_HAO", "COC_TAKE", "BANH", "DO_AN_VAT", "DUNG_CU", "KHAC"];
 
 /** Loại lạ (dữ liệu cũ, hàng hoá đã xoá) xếp xuống cuối thay vì lên đầu. */
 export function productTypeRank(type: ProductType | null | undefined): number {
@@ -363,24 +364,37 @@ export interface MaterialRow {
   variance: number;
 }
 
+/**
+ * Khối tổng hợp tài chính chốt vào `reportSnapshot.summary`. Ba nhóm doanh thu Trà / ĐAV / Bánh theo
+ * nhóm của MÓN; chi phí ĐAV = hàng loại DO_AN_VAT, chi phí bánh = hàng loại BANH.
+ * Phiếu chốt trước khi tách ĐAV/Bánh KHÔNG có các trường `*Banh` và `*Dav` của nó mang nghĩa gộp —
+ * xem chú thích MỐC ĐỔI NGHĨA trong `computeCostCheckReport`.
+ */
 export interface FinancialSummary {
   revenueTra: number;
   revenueDav: number;
+  revenueBanh: number;
   revenueTotal: number;
   discountTra: number;
   discountDav: number;
+  discountBanh: number;
   discountTotal: number;
   netRevenueTra: number;
   netRevenueDav: number;
+  netRevenueBanh: number;
   netRevenueTotal: number;
   expectedNvlTra: number;
   expectedNvlTraPct: number;
   expectedDav: number;
   expectedDavPct: number;
+  expectedBanh: number;
+  expectedBanhPct: number;
   actualNvlTra: number;
   actualNvlTraPct: number;
   actualDav: number;
   actualDavPct: number;
+  actualBanh: number;
+  actualBanhPct: number;
   cupsStraws: number;
   cupsStrawsPct: number;
   actualCostTraValue: number;
@@ -602,15 +616,21 @@ export async function computeCostCheckReport(
 
   rows.sort(compareMaterialRows);
 
-  // Chi phí quy ra tiền, gộp theo Loại hàng hoá: NVL -> chi phí NVL Trà, COC_TAKE -> cốc &
-  // ống hút, BANH -> chi phí ĐAV (qua công thức 1 dòng trỏ tới đúng hàng hoá Bánh đó).
+  // Chi phí quy ra tiền, gộp theo Loại hàng hoá: NVL -> chi phí NVL Trà, COC_TAKE -> cốc & ống hút,
+  // DO_AN_VAT -> chi phí ĐAV, BANH -> chi phí bánh (qua công thức 1 dòng trỏ tới đúng hàng hoá đó).
   // NVL_TIEU_HAO/DUNG_CU/KHAC không tính vào Check Cost — cố ý rơi khỏi chuỗi if dưới đây.
+  //
+  // MỐC ĐỔI NGHĨA: phiếu chốt trước khi tách ĐAV/Bánh (snapshot KHÔNG có `revenueBanh`) dùng `*Dav`
+  // cho cả bánh lẫn đồ ăn vặt và "chi phí ĐAV" = hàng loại BANH. Phiếu không tính lại, nên client
+  // nhìn `revenueBanh` để chọn bố cục; đừng đổi tên các trường `*Dav` để "cho rõ".
   let expectedNvlTra = 0;
   let actualNvlTra = 0;
   let wasteNvlValue = 0;
   let cupsStraws = 0;
   let expectedDav = 0;
   let actualDav = 0;
+  let expectedBanh = 0;
+  let actualBanh = 0;
   for (const row of rows) {
     const product = productById.get(row.productId);
     if (!product) continue;
@@ -623,9 +643,12 @@ export async function computeCostCheckReport(
       wasteNvlValue += row.wastedQty * unitCost;
     } else if (product.type === "COC_TAKE") {
       cupsStraws += row.actualUsed * unitCost;
-    } else if (product.type === "BANH") {
+    } else if (product.type === "DO_AN_VAT") {
       expectedDav += row.theoretical * unitCost;
       actualDav += row.actualUsed * unitCost;
+    } else if (product.type === "BANH") {
+      expectedBanh += row.theoretical * unitCost;
+      actualBanh += row.actualUsed * unitCost;
     }
   }
 
@@ -636,12 +659,15 @@ export async function computeCostCheckReport(
   const prices = await PriceHistory.load(posSales.byItem.keys(), costCheck.userId, costCheck.useVat);
   let revenueTra = 0;
   let revenueDav = 0;
+  let revenueBanh = 0;
   for (const cell of posSales.cells) {
     const category = prices.category(cell.finishedGoodItemId);
-    if (category !== "TRA" && category !== "DAV") continue; // món chưa khai loại thì không vào doanh thu nào
+    // Món chưa khai nhóm (hoặc đồ pha sẵn THANH_PHAM) thì không vào doanh thu nào.
+    if (category !== "TRA" && category !== "DAV" && category !== "BANH") continue;
     const value = cell.quantity * prices.priceOnDay(cell.finishedGoodItemId, toDateKey(cell.soldOn), vnDayStartMs(cell.soldOn));
     if (category === "TRA") revenueTra += value;
-    else revenueDav += value;
+    else if (category === "DAV") revenueDav += value;
+    else revenueBanh += value;
   }
 
   // Khuyến mãi CỐ Ý không cộng VAT, kể cả khi phiếu bật cờ: người lập gõ vào đây một số tiền thật đã
@@ -649,35 +675,45 @@ export async function computeCostCheckReport(
   // VAT — đó là đúng, đừng "chữa" bằng cách nhân nó lên.
   const discountTra = Number(costCheck.discountTra ?? 0);
   const discountDav = Number(costCheck.discountDav ?? 0);
+  const discountBanh = Number(costCheck.discountBanh ?? 0);
   const netRevenueTra = revenueTra - discountTra;
   const netRevenueDav = revenueDav - discountDav;
+  const netRevenueBanh = revenueBanh - discountBanh;
+  const netRevenueTotal = netRevenueTra + netRevenueDav + netRevenueBanh;
   const actualCostTraValue = actualNvlTra + cupsStraws;
-  const actualCostTotalValue = actualNvlTra + cupsStraws + actualDav;
+  const actualCostTotalValue = actualNvlTra + cupsStraws + actualDav + actualBanh;
 
   const summary: FinancialSummary = {
     revenueTra,
     revenueDav,
-    revenueTotal: revenueTra + revenueDav,
+    revenueBanh,
+    revenueTotal: revenueTra + revenueDav + revenueBanh,
     discountTra,
     discountDav,
-    discountTotal: discountTra + discountDav,
+    discountBanh,
+    discountTotal: discountTra + discountDav + discountBanh,
     netRevenueTra,
     netRevenueDav,
-    netRevenueTotal: netRevenueTra + netRevenueDav,
+    netRevenueBanh,
+    netRevenueTotal,
     expectedNvlTra,
     expectedNvlTraPct: safeDiv(expectedNvlTra, netRevenueTra),
     expectedDav,
     expectedDavPct: safeDiv(expectedDav, netRevenueDav),
+    expectedBanh,
+    expectedBanhPct: safeDiv(expectedBanh, netRevenueBanh),
     actualNvlTra,
     actualNvlTraPct: safeDiv(actualNvlTra, netRevenueTra),
     actualDav,
     actualDavPct: safeDiv(actualDav, netRevenueDav),
+    actualBanh,
+    actualBanhPct: safeDiv(actualBanh, netRevenueBanh),
     cupsStraws,
     cupsStrawsPct: safeDiv(cupsStraws, netRevenueTra),
     actualCostTraValue,
     actualCostTraPct: safeDiv(actualCostTraValue, netRevenueTra),
     actualCostTotalValue,
-    actualCostTotalPct: safeDiv(actualCostTotalValue, netRevenueTra + netRevenueDav),
+    actualCostTotalPct: safeDiv(actualCostTotalValue, netRevenueTotal),
     wasteNvlValue,
     wasteNvlPct: safeDiv(wasteNvlValue, netRevenueTra),
   };

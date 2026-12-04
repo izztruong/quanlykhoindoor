@@ -25,6 +25,7 @@ const TYPE_LABELS: Record<ProductType, string> = {
   NVL_TIEU_HAO: "Nguyên vật liệu tiêu hao",
   COC_TAKE: "Cốc & ống hút",
   BANH: "Bánh",
+  DO_AN_VAT: "Đồ ăn vặt",
   DUNG_CU: "Dụng cụ",
   KHAC: "Khác",
 };

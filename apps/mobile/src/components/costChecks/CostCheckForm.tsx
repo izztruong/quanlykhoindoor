@@ -39,6 +39,7 @@ function FormContent() {
   const [closingStockCheckId, setClosingStockCheckId] = useState("");
   const [discountTra, setDiscountTra] = useState("");
   const [discountDav, setDiscountDav] = useState("");
+  const [discountBanh, setDiscountBanh] = useState("");
   const [note, setNote] = useState("");
   // Mặc định TẮT: mọi phiếu từ trước tới nay đều tính theo giá chưa thuế.
   const [useVat, setUseVat] = useState(false);
@@ -62,7 +63,7 @@ function FormContent() {
     setError(null);
     try {
       const data = buildCostCheckInput({
-        userId, openingStockCheckId, closingStockCheckId, note, discountTra, discountDav, useVat,
+        userId, openingStockCheckId, closingStockCheckId, note, discountTra, discountDav, discountBanh, useVat,
       });
       create.mutate(data, {
         onSuccess: (created) => router.replace(`/cost-checks/${created.id}`),
@@ -89,6 +90,7 @@ function FormContent() {
         {userId && stockChecks.isSuccess && !stockOptions.length && <Text style={styles.muted}>Quán chưa có phiếu kiểm kê để chọn.</Text>}
         <Input label="Khuyến mãi Trà" keyboardType="decimal-pad" value={discountTra} onChangeText={setDiscountTra} editable={!create.isPending} />
         <Input label="Khuyến mãi ĐAV" keyboardType="decimal-pad" value={discountDav} onChangeText={setDiscountDav} editable={!create.isPending} />
+        <Input label="Khuyến mãi bánh" keyboardType="decimal-pad" value={discountBanh} onChangeText={setDiscountBanh} editable={!create.isPending} />
         <View style={styles.switchRow}>
           <Text style={styles.switchLabel}>Dùng VAT</Text>
           <Switch

@@ -16,12 +16,13 @@ import { ChevronDown, Download } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-/** Cùng 6 loại và cùng thứ tự với phiếu kiểm quán. */
+/** Cùng các loại và cùng thứ tự với phiếu kiểm quán. */
 const PRODUCT_TYPE_GROUPS: { key: ProductType; label: string }[] = [
   { key: "NVL", label: "Nguyên vật liệu" },
   { key: "NVL_TIEU_HAO", label: "Nguyên vật liệu tiêu hao" },
   { key: "COC_TAKE", label: "Cốc & ống hút" },
   { key: "BANH", label: "Bánh" },
+  { key: "DO_AN_VAT", label: "Đồ ăn vặt" },
   { key: "DUNG_CU", label: "Dụng cụ" },
   { key: "KHAC", label: "Khác" },
 ];

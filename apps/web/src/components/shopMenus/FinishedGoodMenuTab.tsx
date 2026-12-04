@@ -22,6 +22,7 @@ import { useMemo, useState } from "react";
 const CATEGORY_LABELS: Record<FinishedGoodCategory, string> = {
   TRA: "Trà",
   DAV: "Đồ ăn vặt",
+  BANH: "Bánh",
   THANH_PHAM: "Đồ pha sẵn",
 };
 
@@ -161,6 +162,7 @@ export function FinishedGoodMenuTab({ shopUserId, shopName }: { shopUserId: stri
               <option value="">Tất cả loại</option>
               <option value="TRA">Trà</option>
               <option value="DAV">Đồ ăn vặt</option>
+              <option value="BANH">Bánh</option>
               <option value="THANH_PHAM">Đồ pha sẵn</option>
             </Select>
           </div>

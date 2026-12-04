@@ -55,6 +55,7 @@ export default function NewCostCheckPage() {
   const [note, setNote] = useState("");
   const [discountTra, setDiscountTra] = useState("");
   const [discountDav, setDiscountDav] = useState("");
+  const [discountBanh, setDiscountBanh] = useState("");
   // Mặc định TẮT: phiếu lập từ trước giờ đều là giá chưa thuế, bật sẵn là âm thầm đổi thước đo.
   const [useVat, setUseVat] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +96,7 @@ export default function NewCostCheckPage() {
         note: note || undefined,
         discountTra: discountTra === "" ? undefined : Number(discountTra),
         discountDav: discountDav === "" ? undefined : Number(discountDav),
+        discountBanh: discountBanh === "" ? undefined : Number(discountBanh),
         useVat,
       },
       {
@@ -180,6 +182,17 @@ export default function NewCostCheckPage() {
               min="0"
               value={discountDav}
               onChange={(e) => setDiscountDav(e.target.value)}
+              placeholder="0"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-slate-600">Khuyến mãi bánh</label>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              value={discountBanh}
+              onChange={(e) => setDiscountBanh(e.target.value)}
               placeholder="0"
             />
           </div>

@@ -91,6 +91,7 @@ export const getCostCheck = defineTool({
       note: c.note,
       discountTra: num(c.discountTra),
       discountDav: num(c.discountDav),
+      discountBanh: num(c.discountBanh),
       useVat: c.useVat,
       summary: snapshot?.summary ?? null,
       rows: (snapshot?.rows ?? []).map(({ productId: _productId, ...row }) => row),

@@ -8,7 +8,7 @@ import { GroupSection } from "@/components/ui/GroupSection";
 import { InfoRow } from "@/components/ui/InfoRow";
 import { ErrorState, LoadingState, Screen } from "@/components/ui/Screen";
 import { useCostCheck, useUpdateCostCheckStatus } from "@/hooks/useCostChecks";
-import { buildCostRatioRows, groupCostReport, varianceTone, varianceVsTheoreticalPct } from "@/lib/costCheck";
+import { buildCostRatioRows, buildRevenueRows, groupCostReport, varianceTone, varianceVsTheoreticalPct } from "@/lib/costCheck";
 import { formatCurrency, formatDateTime, formatNumber, formatPercent, formatSignedPercent, labels } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, radius, spacing } from "@/lib/theme";
@@ -35,11 +35,7 @@ export function CostCheckDetail({ id }: { id: string }) {
   }
 
   const summary = r?.financialSummary;
-  const revenues = summary ? [
-    { label: "Trà", revenue: summary.revenueTra, discount: summary.discountTra, net: summary.netRevenueTra },
-    { label: "ĐAV", revenue: summary.revenueDav, discount: summary.discountDav, net: summary.netRevenueDav },
-    { label: "Tổng", revenue: summary.revenueTotal, discount: summary.discountTotal, net: summary.netRevenueTotal },
-  ] : [];
+  const revenues = summary ? buildRevenueRows(summary) : [];
 
   return <>
     <Stack.Screen options={{ title: r?.code ?? "Chi tiết Check Cost" }} />

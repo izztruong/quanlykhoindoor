@@ -54,6 +54,11 @@ Tổng SL đặt từng bánh (chia theo quán) của mọi đơn khớp bộ l�
 ### Doanh số POS: nhập file hoá đơn JSON của iPOS + sửa 2 lỗi đếm thừa ở nhật ký order — ĐÃ lên `staging` + `main` (04/12), CHƯA bấm thử trên trình duyệt
 Chỉ web. Đã kiểm: typecheck + lint web; file Việt Trì T11 đọc ra 18.978 = báo cáo nhóm hàng iPOS ở cả 59 món; nhật ký sau sửa 19.000 (trước 19.023). Chưa nhập thử vào DB.
 
+### Check Cost tách ĐAV / Bánh (loại hàng "Đồ ăn vặt", nhóm món "Bánh", khuyến mãi bánh) — lên `main` 04/12, CHƯA bấm thử trên trình duyệt, CHƯA OTA, có migration
+Server + web + app. Đã kiểm: typecheck 3 app, lint, `expo export`, migrate `kho_db` + `kho_dev_copy`, drift rỗng, so bản cũ/mới 10 phiếu,
+curl tạo hàng/đổi nhóm món/lập phiếu có KM bánh trên `kho_db` (đã dọn). Sau deploy: đổi nhóm các món bánh sang "Bánh" và loại
+các hàng đồ ăn vặt sang "Đồ ăn vặt", không thì số vẫn dồn như cũ. App cần OTA.
+
 ### Order bánh: thông báo ở mọi bước (đặt, xác nhận/từ chối, cần vận chuyển, đang giao, đã nhận, huỷ) — ĐÃ lên `staging` + `main` + OTA Android/iOS (03/12), có migration, CHƯA thử trên máy
 Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 4 luồng trên `kho_db` (11 thông báo đúng người nhận, đã dọn).
 

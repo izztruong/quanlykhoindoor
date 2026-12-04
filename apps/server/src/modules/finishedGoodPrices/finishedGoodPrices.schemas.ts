@@ -18,7 +18,7 @@ export const finishedGoodItemSchema = z.object({
   code: z.string().min(1),
   name: z.string().min(1),
   unitId: z.string().min(1),
-  category: z.enum(["TRA", "DAV", "THANH_PHAM"]).optional(),
+  category: z.enum(["TRA", "DAV", "BANH", "THANH_PHAM"]).optional(),
   sellingPrice: z.coerce.number().nonnegative().optional(),
   // PHẢI giữ khớp `finishedGoodItems.routes.ts`: route PUT /:id và bulk-import của đồ thành phẩm đi qua
   // schema NÀY chứ không qua schema bên đó, nên trường nào chỉ thêm ở bên kia sẽ bị Zod gạt lặng lẽ —

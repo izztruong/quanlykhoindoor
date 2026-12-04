@@ -178,6 +178,8 @@ enum FinishedGoodCategory {
   THANH_PHAM
 }
 
+  // Bánh bán qua POS — doanh thu, khuyến mãi và % chi phí bánh của Check Cost có cột riêng, tách khỏi ĐAV.
+  BANH
 // Catalog of "đồ thành phẩm" (prepared/finished items and supplies checked
 // alongside raw materials in a phiếu kiểm kê) — independent of Product, since
 // many of these (cups, straws, lids, brewed liquids) aren't raw-material SKUs.
@@ -337,7 +339,9 @@ enum ProductType {
   KHAC
 }
 
+  // BANH → "Chi phí bánh", DO_AN_VAT → "Chi phí ĐAV" trên khối tổng hợp Check Cost.
 model Product {
+  DO_AN_VAT
   id             String       @id @default(cuid())
   code           String       @unique
   name           String
@@ -885,6 +889,7 @@ model CostCheck {
   // trước khi có cột này đọc ra `false`, đúng với cách chúng đã được tính.
   useVat              Boolean         @default(false)
   // Huỷ mềm — giữ lại lịch sử thay vì xoá hẳn, vd khi phiếu kiểm kê/huỷ/điều chuyển gốc
+  discountBanh        Decimal?        @db.Decimal(18, 2)
   // bị sửa và admin muốn tạo lại phiếu Check Cost khác thay cho phiếu này.
   status              CostCheckStatus @default(ACTIVE)
   createdById         String?

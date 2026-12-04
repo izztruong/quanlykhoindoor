@@ -63,7 +63,7 @@ export interface BakeryFinancialSummary {
  * Loại hàng hoá được tính vào chi phí của tiệm bánh. `NVL_TIEU_HAO`/`DUNG_CU`/`KHAC` bỏ ra, cùng luật với Check Cost
  * của quán — dụng cụ không phải nguyên liệu làm ra cái bánh.
  */
-const COSTED_TYPES = new Set(["NVL", "COC_TAKE", "BANH"]);
+const COSTED_TYPES = new Set(["NVL", "COC_TAKE", "BANH", "DO_AN_VAT"]);
 
 function safeDiv(a: number, b: number): number {
   return b > 0 ? a / b : 0;
@@ -75,7 +75,7 @@ function safeDiv(a: number, b: number): number {
  * Doanh thu = Σ (SL bán ra × giá có hiệu lực NGÀY BÁN đó, theo mốc giá RIÊNG của tiệm bánh). Gộp cả
  * bán cho quán lẫn bán ngoài vì một giá cho mọi người mua.
  *
- * KHÔNG chép cái cổng `category !== "TRA" && category !== "DAV"` của khối tổng hợp bên quán: bánh có
+ * KHÔNG chép cái cổng chỉ nhận nhóm TRA/DAV/BANH của khối tổng hợp bên quán: bánh có
  * `category` gì cũng phải vào doanh thu của tiệm bánh.
  *
  * `useVat` nhận qua THAM SỐ chứ không tự đọc lại phiếu: hàm này nhận `bakeryUserId` + `rows` chứ không
