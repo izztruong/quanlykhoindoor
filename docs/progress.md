@@ -47,7 +47,7 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Đề xuất chi: dải tổng = tổng cột "Tổng tiền" + chiết khấu bằng đơn giá âm — CHƯA bấm thử, CHƯA lên `main`
+### Đề xuất chi: dải tổng = tổng cột "Tổng tiền" + chiết khấu bằng đơn giá âm — ĐÃ lên `main` + OTA Android/iOS, CHƯA bấm thử
 Chân bảng danh sách (web + app) thay "Tiền quỹ đã xuất" bằng tổng cột Tổng tiền theo bộ lọc (`sumTotalAmount`).
 Bảng chi thực tế nhận dòng đơn giá âm (chiết khấu), tổng phải > 0; bảng dự kiến vẫn chặn âm. **Server lên trước rồi OTA**
 — app cũ đọc `paidOutTotal` nên thẻ tổng hiện 0đ tới khi nhận OTA. Đã kiểm: typecheck 3 app, lint, `expo export`, 19 ca curl.
