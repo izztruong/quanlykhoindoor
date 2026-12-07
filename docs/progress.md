@@ -47,6 +47,11 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Đề xuất chi: dải tổng = tổng cột "Tổng tiền" + chiết khấu bằng đơn giá âm — CHƯA bấm thử, CHƯA lên `main`
+Chân bảng danh sách (web + app) thay "Tiền quỹ đã xuất" bằng tổng cột Tổng tiền theo bộ lọc (`sumTotalAmount`).
+Bảng chi thực tế nhận dòng đơn giá âm (chiết khấu), tổng phải > 0; bảng dự kiến vẫn chặn âm. **Server lên trước rồi OTA**
+— app cũ đọc `paidOutTotal` nên thẻ tổng hiện 0đ tới khi nhận OTA. Đã kiểm: typecheck 3 app, lint, `expo export`, 19 ca curl.
+
 ### Xuất Excel phiếu đề xuất chi (chỉ bảng chi thực tế) — ĐÃ lên `main`, CHƯA bấm thử trên trình duyệt
 Nút "Xuất Excel" ở trang danh sách, theo bộ lọc đã áp, chỉ phiếu Hoàn thành; mỗi dòng một hạng mục thực chi + dòng Tổng.
 Server chỉ thêm cờ `?withSpentItems=1` ở `GET /expense-proposals`. Đã kiểm: typecheck + lint, 12 ca script trên hàm dựng dòng

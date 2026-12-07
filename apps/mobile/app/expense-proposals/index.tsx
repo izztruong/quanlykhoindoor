@@ -44,7 +44,7 @@ export default function ExpenseProposalsScreen() {
     shopId: applied.shopId || undefined,
   };
 
-  // Không dùng useInfiniteList được: endpoint này trả thêm paidOutTotal (tổng của CẢ bộ lọc, không
+  // Không dùng useInfiniteList được: endpoint này trả thêm sumTotalAmount (tổng của CẢ bộ lọc, không
   // phải của trang đang xem) mà kiểu PagedResult chung không có — y như màn Chi chốt ca.
   const list = useInfiniteQuery({
     queryKey: ["expense-proposals", "list", params],
@@ -57,7 +57,7 @@ export default function ExpenseProposalsScreen() {
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const total = list.data?.pages[0]?.total ?? 0;
-  const paidOutTotal = Number(list.data?.pages[0]?.paidOutTotal ?? 0);
+  const sumTotalAmount = Number(list.data?.pages[0]?.sumTotalAmount ?? 0);
 
   const summary = [formatRangeLabel(applied.range)];
   const statusLabel = STATUS_OPTIONS.find((o) => o.value === applied.status)?.label;
@@ -71,12 +71,10 @@ export default function ExpenseProposalsScreen() {
     <View style={styles.header}>
       <FilterBar summary={summary} activeCount={filter.activeCount} onOpen={filter.openSheet} />
 
-      {/* Phiếu đã hoàn thành tính theo thực chi, phiếu còn dở tính theo tiền đã tạm ứng — nên con số
-          này KHÔNG bằng tổng cột "Tổng tiền" (số dự kiến) của các thẻ bên dưới. */}
+      {/* Cộng "Tổng tiền" của CẢ bộ lọc (server cộng), không chỉ các thẻ đã tải. */}
       <View style={styles.totalCard}>
-        <Text style={styles.totalLabel}>Tiền quỹ đã xuất theo bộ lọc</Text>
-        <Text style={styles.totalValue}>{formatCurrency(Math.round(paidOutTotal))}</Text>
-        <Text style={styles.totalHint}>đã hoàn thành tính theo thực chi, còn dở tính theo tiền đã ứng</Text>
+        <Text style={styles.totalLabel}>Tổng tiền theo bộ lọc</Text>
+        <Text style={styles.totalValue}>{formatCurrency(Math.round(sumTotalAmount))}</Text>
       </View>
 
       <View style={styles.summaryRow}>
@@ -171,7 +169,6 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontSize: fontSize.sm, color: colors.info },
   totalValue: { fontSize: fontSize.xxl, fontWeight: "700", color: colors.info },
-  totalHint: { fontSize: fontSize.xs, color: colors.info },
   summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   summary: { fontSize: fontSize.sm, color: colors.textMuted },
 });

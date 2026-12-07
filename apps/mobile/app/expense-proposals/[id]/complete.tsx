@@ -118,8 +118,12 @@ function CompleteForm({ proposal }: { proposal: ExpenseProposal }) {
 
   async function submit() {
     setError(null);
-    const checked = validateRows(rows);
+    const checked = validateRows(rows, { allowNegativePrice: true });
     if ("error" in checked) return setError(checked.error);
+    // Dòng đơn giá âm là chiết khấu — nhưng không được nuốt hết khoản chi. Cùng luật với server.
+    if (!(total > 0)) {
+      return setError("Tổng tiền đã chi phải lớn hơn 0 — chiết khấu không được bằng hoặc vượt tổng các hạng mục.");
+    }
     if (!invoiceDate) return setError("Vui lòng chọn ngày nộp hoá đơn.");
     // Nút không còn khoá theo `preparing`, nên có thể bấm lúc ảnh đang nén. Ảnh nén xong sau đó
     // không kịp vào phiếu, vì vậy hỏi rõ thay vì lặng lẽ bỏ.
@@ -160,7 +164,7 @@ function CompleteForm({ proposal }: { proposal: ExpenseProposal }) {
           onPress={copyEstimated}
         />
       </View>
-      <ExpenseItemsEditor rows={rows} onChange={setRows} />
+      <ExpenseItemsEditor rows={rows} onChange={setRows} allowNegativePrice />
 
       <View style={[styles.totalCard, overBudget && styles.totalCardOver]}>
         <View style={styles.totalRow}>

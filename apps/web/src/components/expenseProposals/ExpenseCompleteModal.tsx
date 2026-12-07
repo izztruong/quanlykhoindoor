@@ -76,8 +76,12 @@ export function ExpenseCompleteModal({ proposal, onClose, onImageError }: Expens
 
   async function handleSubmit() {
     setError(null);
-    const checked = validateRows(rows);
+    const checked = validateRows(rows, { allowNegativePrice: true });
     if ("error" in checked) return setError(checked.error);
+    // Dòng đơn giá âm là chiết khấu — nhưng không được nuốt hết khoản chi. Cùng luật với server.
+    if (!(total > 0)) {
+      return setError("Tổng tiền đã chi phải lớn hơn 0 — chiết khấu không được bằng hoặc vượt tổng các hạng mục.");
+    }
     if (!invoiceDate) return setError("Vui lòng chọn ngày nộp hoá đơn.");
 
     try {
@@ -113,7 +117,7 @@ export function ExpenseCompleteModal({ proposal, onClose, onImageError }: Expens
             Sao chép hạng mục chi dự kiến
           </Button>
         </div>
-        <ExpenseItemsEditor rows={rows} onChange={setRows} />
+        <ExpenseItemsEditor rows={rows} onChange={setRows} allowNegativePrice />
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className={`flex flex-col gap-1 rounded-lg px-3 py-2 ${overBudget ? "bg-amber-50" : "bg-slate-50"}`}>

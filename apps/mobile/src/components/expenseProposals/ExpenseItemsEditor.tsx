@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -46,14 +46,23 @@ export function totalsOf(rows: ItemRow[]) {
   return computeExpenseTotals(rows.map((row) => ({ unitPrice: toNumber(row.unitPrice), quantity: toNumber(row.quantity) })));
 }
 
-/** Kiểm và chuyển dòng thành payload API — cùng luật với bản web. Dòng trống hoàn toàn bị bỏ qua. */
-export function validateRows(rows: ItemRow[]): { items: ExpenseProposalItemInput[] } | { error: string } {
+/**
+ * Kiểm và chuyển dòng thành payload API — cùng luật với bản web. Dòng trống hoàn toàn bị bỏ qua.
+ * `allowNegativePrice` chỉ bật ở bảng chi THỰC TẾ — dòng đơn giá âm là chiết khấu.
+ */
+export function validateRows(
+  rows: ItemRow[],
+  { allowNegativePrice = false }: { allowNegativePrice?: boolean } = {},
+): { items: ExpenseProposalItemInput[] } | { error: string } {
   // Số dòng báo lỗi đếm theo thứ tự trên màn hình, kể cả dòng trống bị bỏ qua.
   const filled = rows.map((row, index) => ({ row, stt: index + 1 })).filter(({ row }) => !isBlankRow(row));
   if (filled.length === 0) return { error: "Vui lòng nhập ít nhất 1 hạng mục." };
   for (const { row, stt } of filled) {
     if (!row.content.trim()) return { error: `Dòng ${stt}: chưa nhập nội dung.` };
-    if (row.unitPrice.trim() === "" || !(Number(row.unitPrice) >= 0)) return { error: `Dòng ${stt}: đơn giá không hợp lệ.` };
+    const price = Number(row.unitPrice);
+    if (row.unitPrice.trim() === "" || !Number.isFinite(price) || (!allowNegativePrice && price < 0)) {
+      return { error: `Dòng ${stt}: đơn giá không hợp lệ.` };
+    }
     if (!(Number(row.quantity) > 0)) return { error: `Dòng ${stt}: số lượng phải lớn hơn 0.` };
   }
   return {
@@ -70,10 +79,18 @@ export function validateRows(rows: ItemRow[]): { items: ExpenseProposalItemInput
 interface ExpenseItemsEditorProps {
   rows: ItemRow[];
   onChange: (rows: ItemRow[]) => void;
+  /** Chỉ bảng chi thực tế: cho đơn giá âm để ghi chiết khấu. */
+  allowNegativePrice?: boolean;
 }
 
+/**
+ * Bàn phím `numeric` của iOS KHÔNG có dấu trừ — không gõ nổi số âm. Bảng nhận chiết khấu dùng bàn phím có
+ * dấu câu trên iOS; Android giữ `numeric` (đã có dấu trừ).
+ */
+const negativeNumberKeyboard = Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric";
+
 /** Danh sách hạng mục nhập tay: mỗi dòng một thẻ, thêm/xoá dòng, thành tiền tự tính. */
-export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) {
+export function ExpenseItemsEditor({ rows, onChange, allowNegativePrice = false }: ExpenseItemsEditorProps) {
   const { amounts } = totalsOf(rows);
 
   function updateRow(key: number, patch: Partial<ItemRow>) {
@@ -104,7 +121,7 @@ export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) 
                 label="Đơn giá"
                 value={row.unitPrice}
                 onChangeText={(unitPrice) => updateRow(row.key, { unitPrice })}
-                keyboardType="numeric"
+                keyboardType={allowNegativePrice ? negativeNumberKeyboard : "numeric"}
               />
               <Input
                 containerStyle={styles.half}
@@ -118,13 +135,21 @@ export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) 
               <Input containerStyle={styles.half} label="Đơn vị" value={row.unit} onChangeText={(unit) => updateRow(row.key, { unit })} />
               <View style={styles.half}>
                 <Text style={styles.amountLabel}>Thành tiền</Text>
-                <Text style={styles.amountValue}>{formatCurrency(amounts[index] ?? 0)}</Text>
+                <Text style={[styles.amountValue, (amounts[index] ?? 0) < 0 && styles.negative]}>
+                  {formatCurrency(amounts[index] ?? 0)}
+                </Text>
               </View>
             </View>
             <Input label="Ghi chú" value={row.note} onChangeText={(note) => updateRow(row.key, { note })} />
           </CardBody>
         </Card>
       ))}
+      {allowNegativePrice ? (
+        <Text style={styles.hint}>
+          Có chiết khấu: thêm một dòng đơn giá âm, ví dụ "Chiết khấu · SL 1 · Đơn giá -150000". Tổng sau chiết khấu phải
+          lớn hơn 0.
+        </Text>
+      ) : null}
       <Button
         title="Thêm dòng"
         variant="secondary"
@@ -160,4 +185,6 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   amountLabel: readonlyValueStyles.label,
   amountValue: readonlyValueStyles.value,
+  negative: { color: colors.danger },
+  hint: { fontSize: fontSize.sm, color: colors.textMuted },
 });

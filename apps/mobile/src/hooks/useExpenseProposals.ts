@@ -48,10 +48,10 @@ export interface ExpenseProposalImageInput {
 }
 
 /**
- * Danh sách kèm "tiền quỹ đã xuất" của CẢ bộ lọc (không phải của trang đang xem): thực chi của phiếu
- * đã hoàn thành cộng tiền đã ứng của phiếu còn dở. Decimal của Prisma về dạng chuỗi.
+ * Danh sách kèm tổng cột "Tổng tiền" (dự kiến) của CẢ bộ lọc, không phải của trang đang xem. Decimal của
+ * Prisma về dạng chuỗi.
  */
-export type ExpenseProposalListResult = PagedResult<ExpenseProposal> & { paidOutTotal: string | number };
+export type ExpenseProposalListResult = PagedResult<ExpenseProposal> & { sumTotalAmount: string | number };
 
 export function useExpenseProposals(filter: ExpenseProposalFilter = {}) {
   return useQuery({

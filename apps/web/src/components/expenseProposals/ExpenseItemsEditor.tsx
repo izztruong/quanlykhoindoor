@@ -49,14 +49,21 @@ export function totalsOf(rows: ItemRow[]) {
 
 /**
  * Kiểm và chuyển dòng thành payload API. Dòng trống hoàn toàn bị bỏ qua; số dòng trong câu lỗi đếm
- * theo đúng vị trí người dùng nhìn thấy.
+ * theo đúng vị trí người dùng nhìn thấy. `allowNegativePrice` chỉ bật ở bảng chi THỰC TẾ — dòng đơn giá âm
+ * là chiết khấu; bảng dự kiến vẫn bắt buộc không âm. Cùng luật với server.
  */
-export function validateRows(rows: ItemRow[]): { items: ExpenseProposalItemInput[] } | { error: string } {
+export function validateRows(
+  rows: ItemRow[],
+  { allowNegativePrice = false }: { allowNegativePrice?: boolean } = {},
+): { items: ExpenseProposalItemInput[] } | { error: string } {
   const filled = rows.map((row, index) => ({ row, stt: index + 1 })).filter(({ row }) => !isBlankRow(row));
   if (filled.length === 0) return { error: "Vui lòng nhập ít nhất 1 hạng mục." };
   for (const { row, stt } of filled) {
     if (!row.content.trim()) return { error: `Dòng ${stt}: chưa nhập nội dung.` };
-    if (row.unitPrice.trim() === "" || !(Number(row.unitPrice) >= 0)) return { error: `Dòng ${stt}: đơn giá không hợp lệ.` };
+    const price = Number(row.unitPrice);
+    if (row.unitPrice.trim() === "" || !Number.isFinite(price) || (!allowNegativePrice && price < 0)) {
+      return { error: `Dòng ${stt}: đơn giá không hợp lệ.` };
+    }
     if (!(Number(row.quantity) > 0)) return { error: `Dòng ${stt}: số lượng phải lớn hơn 0.` };
   }
   return {
@@ -76,10 +83,12 @@ const headCell = "border border-slate-200 px-2 py-2";
 interface ExpenseItemsEditorProps {
   rows: ItemRow[];
   onChange: (rows: ItemRow[]) => void;
+  /** Chỉ bảng chi thực tế: cho đơn giá âm để ghi chiết khấu. */
+  allowNegativePrice?: boolean;
 }
 
 /** Bảng hạng mục nhập tay: thêm/xoá dòng, thành tiền và tổng tự tính. */
-export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) {
+export function ExpenseItemsEditor({ rows, onChange, allowNegativePrice = false }: ExpenseItemsEditorProps) {
   const { amounts, total } = totalsOf(rows);
 
   function updateRow(key: number, patch: Partial<ItemRow>) {
@@ -116,7 +125,7 @@ export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) 
                 <td className={cell}>
                   <Input
                     type="number"
-                    min="0"
+                    min={allowNegativePrice ? undefined : "0"}
                     step="any"
                     className="h-8"
                     value={row.unitPrice}
@@ -136,7 +145,9 @@ export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) 
                     onChange={(e) => updateRow(row.key, { quantity: e.target.value })}
                   />
                 </td>
-                <td className={`${cell} text-right font-medium text-slate-700`}>{formatCurrency(amounts[index] || 0)}</td>
+                <td className={`${cell} text-right font-medium ${(amounts[index] || 0) < 0 ? "text-red-600" : "text-slate-700"}`}>
+                  {formatCurrency(amounts[index] || 0)}
+                </td>
                 <td className={cell}>
                   <Input className="h-8" value={row.note} onChange={(e) => updateRow(row.key, { note: e.target.value })} />
                 </td>
@@ -165,6 +176,12 @@ export function ExpenseItemsEditor({ rows, onChange }: ExpenseItemsEditorProps) 
           </tfoot>
         </table>
       </div>
+      {allowNegativePrice && (
+        <p className="text-xs text-slate-500">
+          Có chiết khấu: thêm một dòng đơn giá âm, ví dụ <i>Chiết khấu · SL 1 · Đơn giá -150000</i>. Tổng sau chiết khấu phải
+          lớn hơn 0.
+        </p>
+      )}
       <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => onChange([...rows, blankRow()])}>
         <Plus size={14} />
         Thêm dòng

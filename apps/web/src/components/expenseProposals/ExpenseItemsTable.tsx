@@ -33,7 +33,10 @@ export function ExpenseItemsTable({ items, total, totalLabel }: ExpenseItemsTabl
               <td className={`${cell} text-right`}>{formatCurrency(item.unitPrice)}</td>
               <td className={cell}>{item.unit || "-"}</td>
               <td className={`${cell} text-right`}>{formatNumber(item.quantity)}</td>
-              <td className={`${cell} text-right font-medium`}>{formatCurrency(item.amount)}</td>
+              {/* Dòng âm = chiết khấu ở bảng chi thực tế. */}
+              <td className={`${cell} text-right font-medium ${Number(item.amount) < 0 ? "text-red-600" : ""}`}>
+                {formatCurrency(item.amount)}
+              </td>
               <td className={cell}>{item.note || "-"}</td>
             </tr>
           ))}

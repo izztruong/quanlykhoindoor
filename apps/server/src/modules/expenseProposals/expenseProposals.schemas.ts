@@ -17,6 +17,15 @@ export type ExpenseProposalItemInput = z.infer<typeof expenseProposalItemSchema>
 
 const itemsSchema = z.array(expenseProposalItemSchema).min(1, "Phải có ít nhất 1 hạng mục");
 
+/**
+ * Hạng mục chi THỰC TẾ — khác bảng dự kiến ở đúng một chỗ: đơn giá được âm, để ghi chiết khấu bằng một dòng
+ * riêng (vd. "Chiết khấu · SL 1 · -150000"). Dòng âm nằm ngay trong bảng nên spentAmount, quyết toán, file
+ * Excel và tool MCP đều tự ra số sau chiết khấu. Tổng phải > 0 — kiểm ở completeProposal vì tổng do server tính.
+ */
+const spentItemsSchema = z
+  .array(expenseProposalItemSchema.extend({ unitPrice: z.coerce.number({ message: "Đơn giá không hợp lệ" }) }))
+  .min(1, "Phải có ít nhất 1 hạng mục");
+
 export const expenseProposalSchema = z
   .object({
     proposalDate: dateOnly("Ngày tạo phiếu không hợp lệ"),
@@ -57,7 +66,7 @@ export const expenseProposalAdvanceSchema = z.object({
 });
 
 export const expenseProposalCompleteSchema = z.object({
-  items: itemsSchema,
+  items: spentItemsSchema,
   invoiceDate: z.string({ message: "Vui lòng chọn ngày nộp hoá đơn" }).pipe(dateOnly("Ngày nộp hoá đơn không hợp lệ")),
 });
 

@@ -27,7 +27,6 @@ import {
   findOwnedProposal,
   NOT_FOUND_MESSAGE,
   recordAdvance,
-  sumPaidOut,
   toProposalData,
 } from "./expenseProposals.service";
 
@@ -50,7 +49,7 @@ expenseProposalsRouter.get("/", requirePermission("EXPENSE_PROPOSALS"), async (r
     shopId: shopId || undefined,
   };
 
-  const [items, total, paidOutTotal] = await Promise.all([
+  const [items, total, sum] = await Promise.all([
     prisma.expenseProposal.findMany({
       where,
       orderBy: [{ proposalDate: "desc" }, { createdAt: "desc" }],
@@ -60,10 +59,11 @@ expenseProposalsRouter.get("/", requirePermission("EXPENSE_PROPOSALS"), async (r
       include: req.query.withSpentItems ? expenseProposalExportInclude : expenseProposalListInclude,
     }),
     prisma.expenseProposal.count({ where }),
-    // Tổng của CẢ bộ lọc, không phải của trang đang xem.
-    sumPaidOut(where),
+    // Dải tổng chân bảng = cộng cột "Tổng tiền" (dự kiến) của CẢ bộ lọc, không phải của trang đang xem.
+    prisma.expenseProposal.aggregate({ where, _sum: { totalAmount: true } }),
   ]);
-  res.json({ items, total, paidOutTotal, page, pageSize });
+  // Đặt tên `sumTotalAmount`, không phải `totalAmount`: mỗi phiếu trong `items` đã có trường đó.
+  res.json({ items, total, sumTotalAmount: sum._sum.totalAmount ?? 0, page, pageSize });
 });
 
 expenseProposalsRouter.get("/:id", requirePermission("EXPENSE_PROPOSALS"), async (req, res) => {

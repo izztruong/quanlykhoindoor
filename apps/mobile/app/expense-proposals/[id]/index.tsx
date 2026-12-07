@@ -378,7 +378,10 @@ function ItemsCard({
             <Text style={styles.itemName}>
               {index + 1}. {item.content}
             </Text>
-            <Text style={styles.itemAmount}>{formatCurrency(item.amount)}</Text>
+            {/* Dòng âm = chiết khấu ở bảng chi thực tế. */}
+            <Text style={[styles.itemAmount, Number(item.amount) < 0 && styles.itemAmountNegative]}>
+              {formatCurrency(item.amount)}
+            </Text>
           </View>
           <Text style={styles.itemMeta}>
             {formatNumber(item.quantity)}
@@ -450,6 +453,7 @@ const styles = StyleSheet.create({
   itemHeader: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
   itemName: { flex: 1, fontSize: fontSize.md, fontWeight: "600", color: colors.text },
   itemAmount: { fontSize: fontSize.md, fontWeight: "700", color: colors.text },
+  itemAmountNegative: { color: colors.danger },
   itemMeta: { fontSize: fontSize.sm, color: colors.textMuted },
   itemNote: { fontSize: fontSize.xs, color: colors.textFaint },
   totalRow: {
