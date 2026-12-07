@@ -47,7 +47,7 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Xuất Excel phiếu đề xuất chi (chỉ bảng chi thực tế) — CHƯA bấm thử trên trình duyệt, CHƯA lên `main`
+### Xuất Excel phiếu đề xuất chi (chỉ bảng chi thực tế) — ĐÃ lên `main`, CHƯA bấm thử trên trình duyệt
 Nút "Xuất Excel" ở trang danh sách, theo bộ lọc đã áp, chỉ phiếu Hoàn thành; mỗi dòng một hạng mục thực chi + dòng Tổng.
 Server chỉ thêm cờ `?withSpentItems=1` ở `GET /expense-proposals`. Đã kiểm: typecheck + lint, 12 ca script trên hàm dựng dòng
 và file Excel đọc lại, 11 ca curl trên `kho_db` (lọc ngày/quán chi, chỉ phiếu Hoàn thành, phạm vi SELF). Dữ liệu thử đã dọn.
