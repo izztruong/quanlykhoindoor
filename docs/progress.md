@@ -47,6 +47,11 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Xuất Excel phiếu đề xuất chi (chỉ bảng chi thực tế) — CHƯA bấm thử trên trình duyệt, CHƯA lên `main`
+Nút "Xuất Excel" ở trang danh sách, theo bộ lọc đã áp, chỉ phiếu Hoàn thành; mỗi dòng một hạng mục thực chi + dòng Tổng.
+Server chỉ thêm cờ `?withSpentItems=1` ở `GET /expense-proposals`. Đã kiểm: typecheck + lint, 12 ca script trên hàm dựng dòng
+và file Excel đọc lại. **Chưa curl được** — Postgres local tắt (Docker Desktop không chạy).
+
 ### App: nút "Tổng hợp đơn" ở danh sách Order bánh — ĐÃ lên `main` + OTA Android/iOS (04/12), CHƯA thử trên máy
 Tổng SL đặt từng bánh (chia theo quán) của mọi đơn khớp bộ lọc màn danh sách; đơn huỷ không cộng trừ khi lọc "Đã huỷ". Chỉ app, không đổi server.
 Đã kiểm: typecheck + `expo export`; script gọi API thật trên `kho_dev_copy` với 5 bộ lọc, khớp SQL cộng tay. Đã dọn.

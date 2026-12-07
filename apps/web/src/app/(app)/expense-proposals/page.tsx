@@ -1,6 +1,7 @@
 "use client";
 
 import { DataTable } from "@/components/data-table/DataTable";
+import { ExpenseProposalExcelExport } from "@/components/expenseProposals/ExpenseProposalExcelExport";
 import { Pagination } from "@/components/data-table/Pagination";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -102,14 +103,25 @@ export default function ExpenseProposalsPage() {
           <h1 className="text-xl font-semibold text-slate-800">Phiếu đề xuất chi & tạm ứng</h1>
           <p className="text-sm text-slate-500">Quán gửi đề xuất chi, người duyệt duyệt; sau đó tạm ứng (có thể nhiều lần) và hoàn thành kèm chứng từ.</p>
         </div>
-        {canOpen("/expense-proposals/new") && (
-          <Link href="/expense-proposals/new">
-            <Button>
-              <Plus size={16} />
-              Thêm mới
-            </Button>
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          <ExpenseProposalExcelExport
+            filter={{
+              from: appliedFilter.from || undefined,
+              to: appliedFilter.to || undefined,
+              status: appliedFilter.status || undefined,
+              createdById: appliedFilter.createdById || undefined,
+              shopId: appliedFilter.shopId || undefined,
+            }}
+          />
+          {canOpen("/expense-proposals/new") && (
+            <Link href="/expense-proposals/new">
+              <Button>
+                <Plus size={16} />
+                Thêm mới
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       <Card>

@@ -22,6 +22,7 @@ import {
   completeProposal,
   decideProposal,
   expenseProposalDetailInclude,
+  expenseProposalExportInclude,
   expenseProposalListInclude,
   findOwnedProposal,
   NOT_FOUND_MESSAGE,
@@ -55,7 +56,8 @@ expenseProposalsRouter.get("/", requirePermission("EXPENSE_PROPOSALS"), async (r
       orderBy: [{ proposalDate: "desc" }, { createdAt: "desc" }],
       skip,
       take,
-      include: expenseProposalListInclude,
+      // Nút Xuất Excel lấy từng trang 500 kèm bảng chi thực tế; bảng thường giữ include nhẹ.
+      include: req.query.withSpentItems ? expenseProposalExportInclude : expenseProposalListInclude,
     }),
     prisma.expenseProposal.count({ where }),
     // Tổng của CẢ bộ lọc, không phải của trang đang xem.

@@ -4,6 +4,7 @@ import type { CompressedImage } from "@/lib/imageCompress";
 import type {
   ExpenseProposal,
   ExpenseProposalImage,
+  ExpenseProposalItem,
   ExpenseProposalStatus,
   PagedResult,
 } from "@/types";
@@ -54,6 +55,25 @@ export function useExpenseProposals(filter: ExpenseProposalFilter = {}) {
     queryFn: () =>
       api.get<ExpenseProposalListResult>("/expense-proposals", { ...filter, pageSize: filter.pageSize ?? 20 }),
   });
+}
+
+/** Phiếu kèm bảng chi THỰC TẾ — chỉ nút Xuất Excel dùng (`?withSpentItems=1`). */
+export type ExpenseProposalWithSpentItems = ExpenseProposal & { spentItems: ExpenseProposalItem[] };
+
+/** Mọi phiếu khớp bộ lọc, lấy từng trang 500 (trần của server) — cùng cách Order bánh xuất Excel. */
+export async function fetchAllExpenseProposalsWithSpentItems(filter: Omit<ExpenseProposalFilter, "page" | "pageSize">) {
+  const pageSize = 500;
+  const all: ExpenseProposalWithSpentItems[] = [];
+  for (let page = 1; ; page++) {
+    const res = await api.get<PagedResult<ExpenseProposalWithSpentItems>>("/expense-proposals", {
+      ...filter,
+      withSpentItems: 1,
+      page,
+      pageSize,
+    });
+    all.push(...res.items);
+    if (res.items.length < pageSize || all.length >= res.total) return all;
+  }
 }
 
 export function useExpenseProposal(id: string) {

@@ -16,6 +16,15 @@ export const expenseProposalListInclude = {
   approver: userName,
 } satisfies Prisma.ExpenseProposalInclude;
 
+/**
+ * Danh sách + bảng chi THỰC TẾ, chỉ cho nút Xuất Excel (`GET /?withSpentItems=1`). Tách riêng thay vì nhét
+ * vào include danh sách: bảng thường tải mỗi lần lật trang, không cần mang theo hạng mục.
+ */
+export const expenseProposalExportInclude = {
+  ...expenseProposalListInclude,
+  spentItems: { orderBy: { sortOrder: "asc" } },
+} satisfies Prisma.ExpenseProposalInclude;
+
 export const expenseProposalDetailInclude = {
   createdBy: userName,
   shop: userName,
