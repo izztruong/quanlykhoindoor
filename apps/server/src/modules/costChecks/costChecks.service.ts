@@ -4,7 +4,9 @@ import type { AuthUser } from "../../middleware/auth";
 import { generateCode } from "../../utils/codeGenerator";
 import {
   stockImportItemsWhere,
+  transferInFinishedItemsWhere,
   transferInItemsWhere,
+  transferOutFinishedItemsWhere,
   transferOutItemsWhere,
   wasteFinishedItemsWhere,
   wasteItemsWhere,
@@ -131,6 +133,78 @@ export async function loadPosSalesForPeriod(
   };
 }
 
+/**
+ * Một dòng ORDER NỘI BỘ quán này đã BÁN cho quán khác (đơn COMPLETED). Check Cost của bên bán cộng nó vào
+ * định mức (quy về NVL qua công thức của đồ thành phẩm) và vào doanh thu — CỘNG THÊM vào POS, không thay.
+ */
+export interface InternalSaleCell {
+  finishedGoodItemId: string;
+  /** Loại hàng hoá bên mua nhận — quyết định nhóm doanh thu (Trà / ĐAV / Bánh), xem `internalRevenueGroup`. */
+  productType: ProductType;
+  /** VAT danh mục của hàng hoá bên mua — chỉ dùng khi phiếu bật `useVat`, cùng luật với giá vốn bên mua. */
+  vatPercent: number | null;
+  quantity: number;
+  /** SL nhận × giá nội bộ đã chốt lúc bên bán xác nhận (chưa VAT). */
+  amount: number;
+  receivedAt: Date;
+}
+
+/**
+ * Order nội bộ quán `sellerUserId` đã bán trong kỳ. Biên kỳ `receivedAt` **gte/lte**, ĐÚNG như
+ * `stockImportItemsWhere` — mốc này cũng là `transactionAt` của phiếu nhập tự sinh bên mua, nên cùng một
+ * đơn luôn rơi vào cùng kỳ ở cả hai quán. Đổi biên ở một bên là phải đổi bên kia.
+ *
+ * `costChecks` đọc thẳng bảng của module `internalOrders` như đã đọc StockCheck, MaterialWasteItem… —
+ * không gọi service của module đó.
+ */
+export async function loadInternalSalesForPeriod(
+  sellerUserId: string,
+  opening: { checkedAt: Date },
+  closing: { checkedAt: Date },
+): Promise<InternalSaleCell[]> {
+  const rows = await prisma.internalOrderItem.findMany({
+    where: {
+      receivedQty: { gt: 0 },
+      internalOrder: {
+        status: "COMPLETED",
+        sellerUserId,
+        receivedAt: { gte: opening.checkedAt, lte: closing.checkedAt },
+      },
+    },
+    select: {
+      finishedGoodItemId: true,
+      receivedQty: true,
+      unitPrice: true,
+      product: { select: { type: true, vatPercent: true } },
+      internalOrder: { select: { receivedAt: true } },
+    },
+  });
+  return rows.map((row) => {
+    const quantity = Number(row.receivedQty ?? 0);
+    return {
+      finishedGoodItemId: row.finishedGoodItemId,
+      productType: row.product.type,
+      vatPercent: row.product.vatPercent != null ? Number(row.product.vatPercent) : null,
+      quantity,
+      amount: quantity * Number(row.unitPrice ?? 0),
+      // Đơn COMPLETED luôn có receivedAt (bước nhận ghi nó) — bộ lọc ở trên cũng đã đòi nó nằm trong kỳ.
+      receivedAt: row.internalOrder.receivedAt as Date,
+    };
+  });
+}
+
+/**
+ * Nhóm doanh thu của một dòng bán nội bộ, theo LOẠI hàng hoá bên mua — cùng phép chia với chi phí trong
+ * `computeCostCheckReport` (NVL + cốc → Trà, Đồ ăn vặt → ĐAV, Bánh → Bánh), để doanh thu bên bán và chi phí
+ * bên mua rơi vào CÙNG một nhóm. Loại khác không khai cặp được (chặn ở `internalOrders`) nên trả null.
+ */
+function internalRevenueGroup(type: ProductType): "TRA" | "DAV" | "BANH" | null {
+  if (type === "NVL" || type === "COC_TAKE") return "TRA";
+  if (type === "DO_AN_VAT") return "DAV";
+  if (type === "BANH") return "BANH";
+  return null;
+}
+
 export const costCheckListInclude = {
   user: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
@@ -176,7 +250,10 @@ export async function createCostCheck(data: CostCheckCreateInput, actingUser?: A
   // Đọc POS MỘT LẦN rồi dùng cho cả bảng CostCheckSoldItem lẫn báo cáo. Nếu mỗi bên tự đọc, một lượt
   // nhập doanh số chen vào giữa sẽ làm bảng chốt lệch với báo cáo chốt — và cả hai đều vĩnh viễn.
   const sales = await loadPosSalesForPeriod(data.userId, opening, closing);
-  if (sales.cells.length === 0) {
+  // Order nội bộ cũng đọc MỘT LẦN, cùng lý do. Quán chỉ bán nội bộ mà không có POS trong kỳ vẫn lập được
+  // phiếu — chặn 409 chỉ khi CẢ HAI trục bán ra đều rỗng.
+  const internalSales = await loadInternalSalesForPeriod(data.userId, opening, closing);
+  if (sales.cells.length === 0 && internalSales.length === 0) {
     const shop = await prisma.user.findUnique({ where: { id: data.userId }, select: { name: true } });
     throw new HttpError(
       409,
@@ -219,7 +296,7 @@ export async function createCostCheck(data: CostCheckCreateInput, actingUser?: A
   // commit (computeCostCheckReport đọc lại qua prisma thường, không thấy được dữ
   // liệu chưa commit trong tx). Sửa giá vốn/giá bán/công thức sau này sẽ không làm
   // đổi số liệu của phiếu đã tạo.
-  const { rows, summary } = await computeCostCheckReport(created.id, sales);
+  const { rows, summary } = await computeCostCheckReport(created.id, sales, internalSales);
   const { reportSnapshot: _reportSnapshot, ...withSnapshot } = await prisma.costCheck.update({
     where: { id: created.id },
     data: {
@@ -403,6 +480,11 @@ export interface FinancialSummary {
   actualCostTotalPct: number;
   wasteNvlValue: number;
   wasteNvlPct: number;
+  /**
+   * Phần doanh thu (đã nằm trong `revenueTra/Dav/Banh`) đến từ ORDER NỘI BỘ bán cho quán khác — chỉ để
+   * hiển thị dòng "trong đó bán nội bộ". Phiếu chốt trước khi có order nội bộ không có trường này.
+   */
+  revenueInternal?: number;
 }
 
 /** wholeQuantity (theo đơn vị chính) quy đổi sang recipeUnitName qua factor, cộng với looseQuantity (đã luôn tính bằng recipeUnitName). */
@@ -435,6 +517,7 @@ function safeDiv(a: number, b: number): number {
 export async function computeCostCheckReport(
   costCheckId: string,
   sales?: PosPeriodSales,
+  internalSalesInput?: InternalSaleCell[],
 ): Promise<{ rows: MaterialRow[]; summary: FinancialSummary }> {
   const costCheck = await prisma.costCheck.findUnique({
     where: { id: costCheckId },
@@ -473,6 +556,18 @@ export async function computeCostCheckReport(
 
   const transferOutItems = await prisma.materialTransferItem.findMany({ where: transferOutItemsWhere(period) });
 
+  // Đồ thành phẩm điều chuyển: quy về nguyên liệu như món huỷ, bằng công thức có hiệu lực LÚC CHUYỂN —
+  // nên phải lấy ra `transferAt`, không chỉ lọc theo nó.
+  const transferInFinishedItems = await prisma.materialTransferFinishedItem.findMany({
+    where: transferInFinishedItemsWhere(period),
+    include: { materialTransfer: { select: { transferAt: true } } },
+  });
+
+  const transferOutFinishedItems = await prisma.materialTransferFinishedItem.findMany({
+    where: transferOutFinishedItemsWhere(period),
+    include: { materialTransfer: { select: { transferAt: true } } },
+  });
+
   // Đường TÍNH LẠI (không truyền `sales`) phải tự chọn đúng nguồn bán ra. Chốt ở ĐÂY, không dựa vào
   // call site nhớ truyền: phiếu của tiệm bánh mà đi đọc `PosSaleHour` thì được một tập RỖNG, và hậu
   // quả là `theoretical = 0` cho mọi nguyên liệu — một báo cáo trông bình thường nhưng sai sạch, im
@@ -483,11 +578,21 @@ export async function computeCostCheckReport(
       ? await loadBakerySalesForPeriod(costCheck.userId, opening, closing)
       : await loadPosSalesForPeriod(costCheck.userId, opening, closing));
 
+  // Order nội bộ quán này đã BÁN — chỉ quán thường: tiệm bánh không được làm bên bán (chặn ở
+  // `internalOrders`), và trục bán ra của nó đã là "Bánh bán ra". Cùng cách chốt như `posSales`: đường
+  // TÍNH LẠI không truyền thì tự nạp ở đây, không dựa vào call site.
+  const internalSales = costCheck.user.role.isBakery
+    ? []
+    : (internalSalesInput ?? (await loadInternalSalesForPeriod(costCheck.userId, opening, closing)));
+
   const finishedGoodItemIds = new Set<string>([
     ...opening.finishedItems.map((it) => it.finishedGoodItemId),
     ...closing.finishedItems.map((it) => it.finishedGoodItemId),
     ...wasteFinishedItems.map((it) => it.finishedGoodItemId),
+    ...transferInFinishedItems.map((it) => it.finishedGoodItemId),
+    ...transferOutFinishedItems.map((it) => it.finishedGoodItemId),
     ...posSales.byItem.keys(),
+    ...internalSales.map((it) => it.finishedGoodItemId),
   ]);
 
   const recipes = await RecipeHistory.load(finishedGoodItemIds, costCheck.userId);
@@ -579,22 +684,46 @@ export async function computeCostCheckReport(
       (sum, it) => sum + toRecipeUnit(factor, it.wholeQuantity, it.looseQuantity),
       0,
     );
+    // Công thức của QUÁN ĐƯỢC CHECK (recipes đã load theo `costCheck.userId`), khớp với cách phiếu kiểm
+    // của quán này quy đổi món đó ở tồn đầu/cuối kỳ — mỗi đầu phiếu dùng công thức của mình.
+    const transferInFg = transferInFinishedItems.reduce(
+      (sum, it) =>
+        sum +
+        Number(it.quantity) *
+          recipes.quantityAt(it.finishedGoodItemId, productId, it.materialTransfer.transferAt.getTime()),
+      0,
+    );
+    const transferOutFg = transferOutFinishedItems.reduce(
+      (sum, it) =>
+        sum +
+        Number(it.quantity) *
+          recipes.quantityAt(it.finishedGoodItemId, productId, it.materialTransfer.transferAt.getTime()),
+      0,
+    );
+    const transferOut = transferOutRaw + transferOutFg;
 
     // Định mức tính theo TỪNG Ô GIỜ POS với công thức có hiệu lực đúng ngày bán đó — nhờ vậy đổi
     // công thức giữa kỳ không cần tách phiếu: phần bán trước mốc đổi dùng định lượng cũ, phần sau
     // dùng định lượng mới, trong cùng một phiếu.
-    const theoretical = posSales.cells.reduce(
+    const theoreticalPos = posSales.cells.reduce(
       (sum, cell) =>
         sum +
         cell.quantity *
           recipes.quantityOnDay(cell.finishedGoodItemId, productId, toDateKey(cell.soldOn), vnDayStartMs(cell.soldOn)),
       0,
     );
+    // Phần đã bán nội bộ cho quán khác: quy về NVL bằng công thức CỦA QUÁN NÀY (bên bán) có hiệu lực lúc
+    // bên mua nhận — đúng công thức đã dùng để làm ra món đó.
+    const theoreticalInternal = internalSales.reduce(
+      (sum, it) => sum + it.quantity * recipes.quantityAt(it.finishedGoodItemId, productId, it.receivedAt.getTime()),
+      0,
+    );
+    const theoretical = theoreticalPos + theoreticalInternal;
 
-    const received = receivedRaw + transferInRaw;
+    const received = receivedRaw + transferInRaw + transferInFg;
     const openingQty = openingRaw + openingFg;
     const closingQty = closingRaw + closingFg;
-    const actualUsed = openingQty + received - wasted - transferOutRaw - closingQty;
+    const actualUsed = openingQty + received - wasted - transferOut - closingQty;
 
     rows.push({
       productId,
@@ -605,7 +734,7 @@ export async function computeCostCheckReport(
       unitLabel: product.recipeUnit?.name ?? product.unit.name,
       openingQty,
       receivedQty: received,
-      transferOutQty: transferOutRaw,
+      transferOutQty: transferOut,
       wastedQty: wasted,
       closingQty,
       actualUsed,
@@ -670,6 +799,19 @@ export async function computeCostCheckReport(
     else revenueBanh += value;
   }
 
+  // Doanh thu bán nội bộ: SL nhận × giá đã chốt trên đơn, KHÔNG tra lịch sử giá bán (đơn nội bộ mang giá
+  // riêng của nó). Cộng VAT theo danh mục hàng hoá khi phiếu bật cờ — cùng luật bên mua dùng để định giá.
+  let revenueInternal = 0;
+  for (const it of internalSales) {
+    const group = internalRevenueGroup(it.productType);
+    if (!group) continue;
+    const value = costCheck.useVat ? it.amount * (1 + (it.vatPercent ?? 0) / 100) : it.amount;
+    revenueInternal += value;
+    if (group === "TRA") revenueTra += value;
+    else if (group === "DAV") revenueDav += value;
+    else revenueBanh += value;
+  }
+
   // Khuyến mãi CỐ Ý không cộng VAT, kể cả khi phiếu bật cờ: người lập gõ vào đây một số tiền thật đã
   // giảm cho khách, không phải một mức giá trước thuế. Hệ quả là các cột % không đổi theo đúng tỷ lệ
   // VAT — đó là đúng, đừng "chữa" bằng cách nhân nó lên.
@@ -716,6 +858,7 @@ export async function computeCostCheckReport(
     actualCostTotalPct: safeDiv(actualCostTotalValue, netRevenueTotal),
     wasteNvlValue,
     wasteNvlPct: safeDiv(wasteNvlValue, netRevenueTra),
+    revenueInternal,
   };
 
   return { rows, summary };

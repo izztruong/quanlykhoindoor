@@ -67,6 +67,14 @@ export function CostCheckDetail({ id }: { id: string }) {
             <InfoRow label="Doanh thu thuần" value={formatCurrency(revenue.net)} />
           </CardBody>
         </Card>)}
+        {summary && (summary.revenueInternal ?? 0) > 0 && <Card>
+          <CardBody>
+            <Text style={styles.muted}>
+              Trong tổng doanh thu có {formatCurrency(summary.revenueInternal ?? 0)} bán cho quán khác qua order nội bộ, đã cộng
+              vào nhóm theo loại hàng hoá của quán mua.
+            </Text>
+          </CardBody>
+        </Card>}
         {summary && <Card>
           <CardHeader><CardTitle>Chi phí</CardTitle></CardHeader>
           <CardBody style={styles.fields}>

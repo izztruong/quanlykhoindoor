@@ -110,6 +110,10 @@ async function exportCostCheckToExcel(costCheck: CostCheck) {
     summarySheet.columns = [{ width: 44 }, ...revenue.columns.map(() => ({ width: 16 }))];
     summarySheet.addRow(["", ...revenue.columns]).font = { bold: true };
     revenue.rows.forEach((row) => summarySheet.addRow([row.label, ...row.values]));
+    if ((s.revenueInternal ?? 0) > 0) {
+      // Chỉ có tổng (không tách theo nhóm) — để trống các cột nhóm, số nằm ở cột Tổng.
+      summarySheet.addRow(["Trong đó bán nội bộ (order nội bộ)", ...revenue.columns.map((_, i) => (i === revenue.columns.length - 1 ? s.revenueInternal : null))]);
+    }
     summarySheet.addRow([]);
     summarySheet.addRow(["Chỉ tiêu", "Giá trị", "% trên doanh thu"]).font = { bold: true };
     buildCostRatioRows(s).forEach((row) => {
@@ -347,6 +351,13 @@ export function CostCheckDetailClient({ id }: { id: string }) {
                 ))}
               </tbody>
             </table>
+            {(costCheck.financialSummary.revenueInternal ?? 0) > 0 && (
+              <p className="-mt-2 text-sm text-slate-500">
+                Trong tổng doanh thu có{" "}
+                <span className="font-medium text-slate-700">{formatCurrency(costCheck.financialSummary.revenueInternal ?? 0)}</span> bán
+                cho quán khác qua order nội bộ, đã cộng vào cột theo loại hàng hoá của quán mua.
+              </p>
+            )}
 
             <table className="w-full border-collapse text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">

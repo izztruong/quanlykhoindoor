@@ -6,8 +6,11 @@ import { findCostChecksUsingPeriodRecord, findCostChecksUsingPeriodRecords } fro
 import { HttpError } from "../../utils/httpError";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import {
+  assertAddedItemsInShopMenu,
   assertAddedProductsInShopList,
+  assertItemsInShopMenu,
   assertProductsInShopList,
+  grantFinishedItemsToShop,
   grantProductsToShop,
 } from "../../utils/shopMenu";
 import { subtractTareWeight, subtractTareWeightOnChanged } from "../../utils/tareWeight";
@@ -40,7 +43,7 @@ function assertTransferWritable(fromUserId: string, toUserId: string, user: Auth
 }
 
 const listInclude = {
-  _count: { select: { items: true } },
+  _count: { select: { items: true, finishedItems: true } },
   fromUser: { select: { id: true, name: true } },
   toUser: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
@@ -49,7 +52,28 @@ const listInclude = {
 const detailInclude = {
   ...listInclude,
   items: { include: { product: { include: { unit: true, recipeUnit: true } }, supplier: true } },
+  finishedItems: { include: { finishedGoodItem: { include: { unit: true } } } },
 };
+
+/**
+ * Chỉ đồ pha sẵn (`THANH_PHAM`) được điều chuyển. Món TRA/ĐAV/Bánh không có trong phiếu kiểm của quán,
+ * nên quán nhận được cộng nguyên liệu vào "Nhận" mà không bao giờ có tồn cuối kỳ để trừ lại — Check Cost
+ * báo dùng thừa đúng bằng lượng đó, không ai giải thích được. Lỗi nêu TÊN món như `assertItemsInShopMenu`.
+ */
+async function assertPreparedItemsOnly(finishedGoodItemIds: string[]): Promise<void> {
+  const ids = [...new Set(finishedGoodItemIds)];
+  if (ids.length === 0) return;
+
+  const offenders = await prisma.finishedGoodItem.findMany({
+    where: { id: { in: ids }, OR: [{ category: { not: "THANH_PHAM" } }, { category: null }] },
+    select: { code: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  if (offenders.length === 0) return;
+
+  const names = offenders.map((it) => `${it.name} (${it.code})`).join(", ");
+  throw new HttpError(400, `Chỉ điều chuyển được đồ thành phẩm (nhóm Thành phẩm). Không nhận: ${names}`);
+}
 
 materialTransfersRouter.get("/", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
   const { from, to } = parseDateRange(req);
@@ -82,6 +106,10 @@ materialTransfersRouter.post("/", requirePermission("MATERIAL_TRANSFERS"), async
   // Quán NHẬN cố ý không kiểm: hàng về quán đó là chuyện hợp lệ dù trước đó quán chưa được gán, và
   // `grantProductsToShop` dưới đây gán luôn trong cùng transaction.
   await assertProductsInShopList(data.fromUserId, items.map((it) => it.productId));
+  // Đồ thành phẩm: cùng luật neo theo QUÁN GỬI, cộng chốt nhóm món.
+  const finishedIds = data.finishedItems.map((it) => it.finishedGoodItemId);
+  await assertPreparedItemsOnly(finishedIds);
+  await assertItemsInShopMenu(data.fromUserId, finishedIds);
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.materialTransfer.create({
@@ -95,21 +123,35 @@ materialTransfersRouter.post("/", requirePermission("MATERIAL_TRANSFERS"), async
       },
     });
 
-    await tx.materialTransferItem.createMany({
-      data: items.map((it) => ({
-        materialTransferId: created.id,
-        productId: it.productId,
-        wholeQuantity: it.wholeQuantity,
-        looseQuantity: it.looseQuantity,
-        supplierId: it.supplierId,
-        costPrice: it.costPrice,
-        note: it.note,
-      })),
-    });
+    if (items.length > 0) {
+      await tx.materialTransferItem.createMany({
+        data: items.map((it) => ({
+          materialTransferId: created.id,
+          productId: it.productId,
+          wholeQuantity: it.wholeQuantity,
+          looseQuantity: it.looseQuantity,
+          supplierId: it.supplierId,
+          costPrice: it.costPrice,
+          note: it.note,
+        })),
+      });
+    }
+
+    if (data.finishedItems.length > 0) {
+      await tx.materialTransferFinishedItem.createMany({
+        data: data.finishedItems.map((it) => ({
+          materialTransferId: created.id,
+          finishedGoodItemId: it.finishedGoodItemId,
+          quantity: it.quantity,
+          note: it.note,
+        })),
+      });
+    }
 
     // Hàng đã về quán nhận thì phải có trong danh sách của quán đó, nếu không quán giữ hàng mà
-    // phiếu kiểm không hiện dòng — xem chú thích `grantProductsToShop`.
+    // phiếu kiểm không hiện dòng — xem chú thích `grantProductsToShop`. Đồ thành phẩm cũng vậy.
     await grantProductsToShop(tx, data.toUserId, items.map((it) => it.productId));
+    await grantFinishedItemsToShop(tx, data.toUserId, finishedIds);
 
     return tx.materialTransfer.findUniqueOrThrow({ where: { id: created.id }, include: detailInclude });
   });
@@ -134,6 +176,15 @@ materialTransfersRouter.post("/", requirePermission("MATERIAL_TRANSFERS"), async
  */
 materialTransfersRouter.post("/bulk-import", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
   const { items: transfers, confirmDuplicates } = materialTransferBulkSchema.parse(req.body);
+
+  // File Excel chưa có cột đồ thành phẩm. Schema dùng chung với POST nên vẫn nhận trường này — chặn
+  // tường minh thay vì lặng lẽ bỏ dòng (đường ghi bên dưới chỉ ghi nguyên liệu).
+  if (transfers.some((t) => t.finishedItems.length > 0)) {
+    throw new HttpError(400, "Nhập Excel chưa hỗ trợ dòng đồ thành phẩm — lập phiếu đó bằng form");
+  }
+  if (transfers.some((t) => t.items.length === 0)) {
+    throw new HttpError(400, "Có phiếu trong file không có dòng nguyên liệu nào");
+  }
 
   // 1. Kiểm quán — một query cho cả file. `POST /` chỉ dựa vào khoá ngoại, nhưng với một lô thì FK nổ
   //    là rollback cả lô kèm câu lỗi vô dụng, nên ở đây kiểm trước và nêu rõ id nào sai.
@@ -331,7 +382,10 @@ materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
 
   const existing = await prisma.materialTransfer.findUnique({
     where: { id },
-    include: { items: { select: { productId: true, looseQuantity: true } } },
+    include: {
+      items: { select: { productId: true, looseQuantity: true } },
+      finishedItems: { select: { finishedGoodItemId: true } },
+    },
   });
   if (!existing) throw new HttpError(404, NOT_FOUND_MESSAGE);
   // Chốt cả phiếu CŨ lẫn dữ liệu MỚI: chỉ chốt phiếu cũ thì quán sửa phiếu của mình thành phiếu giữa
@@ -347,31 +401,52 @@ materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
     items.map((it) => it.productId),
     existing.items.map((it) => it.productId),
   );
+  // Đồ thành phẩm: cũng chỉ kiểm dòng MỚI — cả nhóm món lẫn menu, vì món đổi nhóm hay rời menu về sau
+  // không được làm phiếu cũ hết sửa nổi.
+  const finishedIds = data.finishedItems.map((it) => it.finishedGoodItemId);
+  const existingFinishedIds = new Set(existing.finishedItems.map((it) => it.finishedGoodItemId));
+  await assertPreparedItemsOnly(finishedIds.filter((fgId) => !existingFinishedIds.has(fgId)));
+  await assertAddedItemsInShopMenu(data.fromUserId, finishedIds, [...existingFinishedIds]);
 
   const affectedCostChecks = await findCostChecksUsingPeriodRecord([existing.fromUserId, existing.toUserId], existing.transferAt);
 
   const item = await prisma.$transaction(async (tx) => {
     await tx.materialTransferItem.deleteMany({ where: { materialTransferId: id } });
+    await tx.materialTransferFinishedItem.deleteMany({ where: { materialTransferId: id } });
 
     await tx.materialTransfer.update({
       where: { id },
       data: { fromUserId: data.fromUserId, toUserId: data.toUserId, transferAt: data.transferAt, note: data.note },
     });
 
-    await tx.materialTransferItem.createMany({
-      data: items.map((it) => ({
-        materialTransferId: id,
-        productId: it.productId,
-        wholeQuantity: it.wholeQuantity,
-        looseQuantity: it.looseQuantity,
-        supplierId: it.supplierId,
-        costPrice: it.costPrice,
-        note: it.note,
-      })),
-    });
+    if (items.length > 0) {
+      await tx.materialTransferItem.createMany({
+        data: items.map((it) => ({
+          materialTransferId: id,
+          productId: it.productId,
+          wholeQuantity: it.wholeQuantity,
+          looseQuantity: it.looseQuantity,
+          supplierId: it.supplierId,
+          costPrice: it.costPrice,
+          note: it.note,
+        })),
+      });
+    }
+
+    if (data.finishedItems.length > 0) {
+      await tx.materialTransferFinishedItem.createMany({
+        data: data.finishedItems.map((it) => ({
+          materialTransferId: id,
+          finishedGoodItemId: it.finishedGoodItemId,
+          quantity: it.quantity,
+          note: it.note,
+        })),
+      });
+    }
 
     // Gán cho quán nhận MỚI (phiếu sửa được cả hai đầu) — xem chú thích `grantProductsToShop`.
     await grantProductsToShop(tx, data.toUserId, items.map((it) => it.productId));
+    await grantFinishedItemsToShop(tx, data.toUserId, finishedIds);
 
     return tx.materialTransfer.findUniqueOrThrow({ where: { id }, include: detailInclude });
   });

@@ -11,8 +11,13 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         // Every mutation in the app (create/update/delete/status-change) is a "lưu" —
         // report success/failure globally here instead of wiring a toast into every call site.
+        // Muốn câu khác thì đặt `meta: { successMessage }` trên mutation — ĐỪNG gọi pushToast ở chỗ
+        // gọi mutate, làm vậy là hiện hai thông báo chồng nhau.
         mutationCache: new MutationCache({
-          onSuccess: () => pushToast("success", "Thành công"),
+          onSuccess: (_data, _variables, _context, mutation) => {
+            const message = mutation.meta?.successMessage;
+            pushToast("success", typeof message === "string" ? message : "Thành công");
+          },
           onError: (error) => pushToast("error", error instanceof ApiError ? error.message : "Có lỗi xảy ra, vui lòng thử lại"),
         }),
         defaultOptions: {

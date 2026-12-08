@@ -55,12 +55,13 @@ export interface BakeryOrderSummaryRow {
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
- * Cộng SL ĐẶT từng bánh của các đơn, chia theo quán. Đơn huỷ không cộng — trừ khi bộ lọc trạng thái đúng
- * là "Đã huỷ" (người dùng muốn xem chính những đơn ấy). Cùng luật với file Excel tổng hợp bên web
- * (BakeryOrderSummaryExport) — đổi một bên thì đổi bên kia.
+ * Cộng SL ĐẶT từng bánh của các đơn, chia theo quán. Đơn huỷ không cộng — trừ khi bộ lọc trạng thái
+ * (chuỗi phẩy "ORDERED,CANCELLED") có "Đã huỷ": người dùng muốn xem chính những đơn ấy. Cùng luật với file
+ * Excel tổng hợp bên web (BakeryOrderSummaryExport) — đổi một bên thì đổi bên kia.
  */
 export function summarizeBakeryOrders(orders: BakeryOrderWithItems[], status?: string) {
-  const counted = orders.filter((o) => status === "CANCELLED" || o.status !== "CANCELLED");
+  const includeCancelled = (status ?? "").split(",").includes("CANCELLED");
+  const counted = orders.filter((o) => includeCancelled || o.status !== "CANCELLED");
   const rows = new Map<string, BakeryOrderSummaryRow & { shops: Map<string, number> }>();
   for (const order of counted) {
     const shopName = order.shopUser?.name ?? "—";

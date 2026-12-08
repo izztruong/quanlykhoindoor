@@ -17,7 +17,21 @@ export const materialTransferCreateSchema = z
           note: z.string().optional(),
         }),
       )
-      .min(1, "Cần ít nhất 1 dòng nguyên liệu"),
+      .default([]),
+    // Chỉ món nhóm THANH_PHAM — route chốt, vì schema không biết nhóm của món.
+    finishedItems: z
+      .array(
+        z.object({
+          finishedGoodItemId: z.string().min(1),
+          quantity: z.coerce.number().nonnegative(),
+          note: z.string().optional(),
+        }),
+      )
+      .default([]),
+  })
+  .refine((data) => data.items.length > 0 || data.finishedItems.length > 0, {
+    message: "Cần ít nhất 1 dòng nguyên liệu hoặc đồ thành phẩm",
+    path: ["items"],
   })
   .refine((data) => data.fromUserId !== data.toUserId, {
     message: "Quán gửi và quán nhận phải khác nhau",

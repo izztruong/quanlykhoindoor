@@ -12,7 +12,7 @@ import { useStockChecks } from "@/hooks/useStockChecks";
 import { useUserOptions } from "@/hooks/useUsers";
 import { buildCostCheckInput } from "@/lib/costCheck";
 import { ApiError } from "@/lib/apiClient";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, spacing } from "@/lib/theme";
 
@@ -57,6 +57,8 @@ function FormContent() {
     closingStockCheckId: periodReady ? closingStockCheckId : "",
   });
   const previewError = preview.error instanceof ApiError ? preview.error.message : null;
+  // Chỉ cần MỘT trong hai nguồn bán ra — server cũng chỉ chặn 409 khi cả POS lẫn order nội bộ đều rỗng.
+  const hasSalesData = !!preview.data && (preview.data.cellCount > 0 || (preview.data.internal?.lineCount ?? 0) > 0);
 
   function submit() {
     if (create.isPending) return;
@@ -123,13 +125,19 @@ function FormContent() {
           <Text style={styles.faint}>Đang tải doanh số...</Text>
         ) : previewError ? (
           <Text style={styles.error}>{previewError}</Text>
-        ) : !preview.data || preview.data.cellCount === 0 ? (
+        ) : !hasSalesData ? (
           <Text style={styles.error}>
-            Kỳ này chưa có dữ liệu doanh số POS nào nên không tạo được phiếu. Nhập trên web rồi quay lại. Nếu đã nhập mà
+            Kỳ này chưa có dữ liệu doanh số POS nào (cũng không có order nội bộ bán cho quán khác) nên không tạo được phiếu. Nhập trên web rồi quay lại. Nếu đã nhập mà
             vẫn báo thiếu thì kiểm tra Ánh xạ món POS — còn một tên chưa ánh xạ thì cả file không ghi dòng nào.
           </Text>
         ) : (
           <>
+            {preview.data && (preview.data.internal?.lineCount ?? 0) > 0 ? (
+              <InfoRow
+                label="Bán nội bộ cho quán khác"
+                value={`${formatNumber(preview.data.internal?.lineCount ?? 0)} dòng · ${formatCurrency(preview.data.internal?.amount ?? 0)}`}
+              />
+            ) : null}
             <InfoRow label="Tổng SL đã bán" value={formatNumber(preview.data.totalQuantity)} />
             <InfoRow label="Số món" value={formatNumber(preview.data.items.length)} />
             <InfoRow
@@ -156,7 +164,7 @@ function FormContent() {
     <Button
       title="Tạo phiếu"
       loading={create.isPending}
-      disabled={!preview.data || preview.data.cellCount === 0}
+      disabled={!hasSalesData}
       onPress={submit}
     />
   </Screen>;

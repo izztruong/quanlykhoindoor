@@ -248,6 +248,8 @@ export interface StockImport {
   imageCount: number;
   /** Có giá trị = phiếu tự sinh từ đơn bánh: server khoá sửa/xoá, chỉ sửa qua đơn bánh. */
   bakeryOrder?: { id: string; code: string } | null;
+  /** Có giá trị = phiếu tự sinh từ order nội bộ: khoá sửa/xoá y như phiếu đơn bánh. */
+  internalOrder?: { id: string; code: string } | null;
 }
 
 export interface StockImportImage {
@@ -533,6 +535,8 @@ export interface CostCheckFinancialSummary {
   actualCostTotalPct: number;
   wasteNvlValue: number;
   wasteNvlPct: number;
+  /** Phần doanh thu (đã nằm trong revenueTra/Dav/Banh) đến từ order nội bộ bán cho quán khác. Phiếu cũ không có. */
+  revenueInternal?: number;
 }
 
 export type CostCheckStatus = "ACTIVE" | "CANCELLED";
@@ -576,6 +580,8 @@ export interface CostCheckPosPreview {
   cellCount: number;
   totalQuantity: number;
   coverage: PosCoverage;
+  /** Order nội bộ quán này BÁN cho quán khác trong kỳ (giá chưa VAT). Server cũ không trả. */
+  internal?: { lineCount: number; amount: number };
   items: {
     finishedGoodItem: { id: string; code: string; name: string; category?: FinishedGoodCategory | null; unit?: { name: string } | null } | null;
     quantity: number;
@@ -597,6 +603,18 @@ export interface CostCheckSourceSplitQty {
   qtyInRecipeUnit: number;
 }
 
+/** Đồ thành phẩm điều chuyển quy về nguyên liệu: `perUnit` = lượng/món theo công thức của quán lúc chuyển. */
+export interface CostCheckSourceFinishedTransfer {
+  id: string;
+  code: string;
+  at: string;
+  shopName: string;
+  finishedGoodName: string;
+  quantity: number;
+  perUnit: number;
+  qtyInRecipeUnit: number;
+}
+
 export interface CostCheckSources {
   costCheck: { id: string; code: string; shopName: string; isBakery: boolean; from: string; to: string; createdAt: string };
   product: { id: string; code: string; name: string; baseUnitName: string; recipeUnitName: string; factor: number };
@@ -604,9 +622,15 @@ export interface CostCheckSources {
   received: {
     imports: { id: string; code: string; at: string; supplierName: string | null; quantity: number; qtyInRecipeUnit: number }[];
     transfersIn: (CostCheckSourceSplitQty & { shopName: string })[];
+    /** Thiếu ở server cũ — đọc bằng `?? []`. */
+    transfersInFinished?: CostCheckSourceFinishedTransfer[];
     total: number;
   };
-  transferOut: { items: (CostCheckSourceSplitQty & { shopName: string })[]; total: number };
+  transferOut: {
+    items: (CostCheckSourceSplitQty & { shopName: string })[];
+    finished?: CostCheckSourceFinishedTransfer[];
+    total: number;
+  };
   wasted: {
     raw: CostCheckSourceSplitQty[];
     finished: { id: string; code: string; at: string; finishedGoodName: string; quantity: number; perUnit: number; qtyInRecipeUnit: number }[];
@@ -643,6 +667,16 @@ export interface MaterialTransfer {
   createdBy?: { id: string; name: string } | null;
   createdAt: string;
   items?: MaterialTransferItemRow[];
+  /** Đồ thành phẩm (chỉ nhóm THANH_PHAM) — chỉ có ở payload chi tiết. */
+  finishedItems?: MaterialTransferFinishedItemRow[];
+}
+
+export interface MaterialTransferFinishedItemRow {
+  id: string;
+  finishedGoodItemId: string;
+  finishedGoodItem: FinishedGoodItem;
+  quantity: string | number;
+  note?: string | null;
 }
 
 /** NVL = nguyên vật liệu, OTHER = khoản chi khác (ship, sửa chữa…). */
@@ -869,4 +903,102 @@ export interface BakeryOrder {
   stockImport?: { id: string; code: string } | null;
   /** Chỉ có ở danh sách. */
   _count?: { items: number };
+}
+
+/** Order nội bộ: ĐÃ ĐẶT → QUÁN BÁN XÁC NHẬN → QUÁN MUA NHẬN (tự sinh phiếu nhập kho); huỷ/từ chối ở bước đầu. */
+export type InternalOrderStatus = "ORDERED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+
+export interface InternalOrderItem {
+  id: string;
+  productId: string;
+  /** Hàng hoá bên mua nhận. */
+  product: { id: string; code: string; name: string; type: string; unit?: { name: string } | null };
+  /** Đồ thành phẩm bên bán — chụp từ cặp lúc đặt. */
+  finishedGoodItemId: string;
+  finishedGoodItem: { id: string; code: string; name: string };
+  orderedQty: string | number;
+  /** null = bước đó chưa tới. */
+  confirmedQty: string | number | null;
+  receivedQty: string | number | null;
+  /** Giá nội bộ, chốt lúc bên bán xác nhận. */
+  unitPrice: string | number | null;
+  note?: string | null;
+}
+
+export interface InternalOrder {
+  id: string;
+  code: string;
+  status: InternalOrderStatus;
+  buyerUserId: string;
+  buyerUser: { id: string; name: string };
+  sellerUserId: string;
+  sellerUser: { id: string; name: string };
+  /** Ngày trần "YYYY-MM-DD…" — đọc bằng formatDateOnly. */
+  deliveryOn: string;
+  note?: string | null;
+  createdAt: string;
+  createdBy?: { id: string; name: string } | null;
+  confirmedBy?: { id: string; name: string } | null;
+  confirmedAt?: string | null;
+  receivedBy?: { id: string; name: string } | null;
+  /** Có cả giờ — mốc kỳ Check Cost của CẢ HAI bên. */
+  receivedAt?: string | null;
+  cancelledBy?: { id: string; name: string } | null;
+  cancelledAt?: string | null;
+  /** Chỉ có ở chi tiết. */
+  items?: InternalOrderItem[];
+  stockImport?: { id: string; code: string } | null;
+  /** Chỉ có ở danh sách. */
+  _count?: { items: number };
+}
+
+/** Cặp đồ thành phẩm bên bán ↔ hàng hoá bên mua của Order nội bộ. */
+export interface InternalOrderPair {
+  id: string;
+  finishedGoodItemId: string;
+  finishedGoodItem: { id: string; code: string; name: string; unit: { id: string; name: string } };
+  productId: string;
+  product: { id: string; code: string; name: string; type: string; costPrice: string | number; unit: { id: string; name: string } };
+  createdAt: string;
+}
+
+/** Phiếu Invoice processing — danh sách. */
+export interface InvoiceProcessingSummary {
+  id: string;
+  code: string;
+  fromAt: string;
+  toAt: string;
+  createdAt: string;
+  createdBy: { id: string; name: string } | null;
+}
+
+/** Một dòng (NCC, quán) của bảng tổng hợp tiền hàng NCC — số chụp lúc lập phiếu, sửa tay được. */
+export interface InvoiceProcessingSupplierLine {
+  id: string;
+  /** null = phiếu nhập cũ không ghi NCC. */
+  supplier: { id: string; code: string; name: string } | null;
+  shopUserId: string;
+  shopName: string;
+  /** Tổng tiền hàng (chưa VAT) cộng từ phiếu nhập lúc lập phiếu. */
+  systemAmount: number;
+  /** Tổng tiền (chưa VAT) đang dùng — mặc định bằng systemAmount. */
+  amount: number;
+  /** 8 = 8%. null = chưa điền. */
+  vatPercent: number | null;
+  /** false = NCC bị bỏ chọn: ẩn khỏi bảng và không tính vào tổng nào. */
+  included: boolean;
+}
+
+export interface InvoiceProcessingShopLine {
+  shopUserId: string;
+  shopName: string;
+  issuedAmount: number;
+}
+
+export interface InvoiceProcessingDetail extends InvoiceProcessingSummary {
+  updatedAt: string;
+  customerInvoiceTotal: number | null;
+  hkdVatPercent: number | null;
+  supplierLines: InvoiceProcessingSupplierLine[];
+  shopLines: InvoiceProcessingShopLine[];
 }

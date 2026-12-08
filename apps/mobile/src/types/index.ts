@@ -447,6 +447,8 @@ export interface CostCheckFinancialSummary {
   actualCostTotalPct: number;
   wasteNvlValue: number;
   wasteNvlPct: number;
+  /** Phần doanh thu (đã nằm trong revenueTra/Dav/Banh) đến từ order nội bộ bán cho quán khác. Phiếu cũ không có. */
+  revenueInternal?: number;
 }
 
 export type CostCheckStatus = "ACTIVE" | "CANCELLED";
@@ -487,6 +489,8 @@ export interface CostCheckPosPreview {
   cellCount: number;
   totalQuantity: number;
   coverage: PosCoverage;
+  /** Order nội bộ quán này BÁN cho quán khác trong kỳ (giá chưa VAT). Server cũ không trả. */
+  internal?: { lineCount: number; amount: number };
   items: {
     finishedGoodItem: { id: string; code: string; name: string; category?: FinishedGoodCategory | null; unit?: { name: string } | null } | null;
     quantity: number;
@@ -522,6 +526,16 @@ export interface MaterialTransfer {
   createdBy?: { id: string; name: string } | null;
   createdAt: string;
   items?: MaterialTransferItemRow[];
+  /** Đồ thành phẩm (chỉ nhóm THANH_PHAM) — chỉ có ở payload chi tiết; server cũ không trả. */
+  finishedItems?: MaterialTransferFinishedItemRow[];
+}
+
+export interface MaterialTransferFinishedItemRow {
+  id: string;
+  finishedGoodItemId: string;
+  finishedGoodItem: FinishedGoodItem;
+  quantity: string | number;
+  note?: string | null;
 }
 
 /** NVL = nguyên vật liệu, OTHER = khoản chi khác (ship, sửa chữa…). */
@@ -715,7 +729,10 @@ export type NotificationType =
   | "BAKERY_ORDER_CREATED"
   | "BAKERY_ORDER_RESPONDED"
   | "BAKERY_ORDER_DELIVERY"
-  | "BAKERY_ORDER_FINISHED";
+  | "BAKERY_ORDER_FINISHED"
+  | "INTERNAL_ORDER_CREATED"
+  | "INTERNAL_ORDER_RESPONDED"
+  | "INTERNAL_ORDER_FINISHED";
 
 /** Tên `AppNotification` để khỏi đụng kiểu `Notification` toàn cục của DOM/expo-notifications. */
 export interface AppNotification {
@@ -738,6 +755,53 @@ export interface NotificationPreference {
 }
 
 /** Đơn bánh — chép từ web (apps/web/src/types/index.ts). Đổi payload bên đó phải sửa cả đây. */
+/** Chép từ apps/web/src/types/index.ts (Order nội bộ) — đổi một bên phải đổi bên kia. */
+export type InternalOrderStatus = "ORDERED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+
+export interface InternalOrderItem {
+  id: string;
+  productId: string;
+  /** Hàng hoá bên mua nhận. */
+  product: { id: string; code: string; name: string; type: string; unit?: { name: string } | null };
+  /** Đồ thành phẩm bên bán — chụp từ cặp lúc đặt. */
+  finishedGoodItemId: string;
+  finishedGoodItem: { id: string; code: string; name: string };
+  orderedQty: string | number;
+  /** null = bước đó chưa tới. */
+  confirmedQty: string | number | null;
+  receivedQty: string | number | null;
+  /** Giá nội bộ, chốt lúc bên bán xác nhận. */
+  unitPrice: string | number | null;
+  note?: string | null;
+}
+
+export interface InternalOrder {
+  id: string;
+  code: string;
+  status: InternalOrderStatus;
+  buyerUserId: string;
+  buyerUser: { id: string; name: string };
+  sellerUserId: string;
+  sellerUser: { id: string; name: string };
+  /** Ngày trần "YYYY-MM-DD…" — đọc bằng formatDateOnly. */
+  deliveryOn: string;
+  note?: string | null;
+  createdAt: string;
+  createdBy?: { id: string; name: string } | null;
+  confirmedBy?: { id: string; name: string } | null;
+  confirmedAt?: string | null;
+  receivedBy?: { id: string; name: string } | null;
+  /** Có cả giờ — mốc kỳ Check Cost của CẢ HAI bên. */
+  receivedAt?: string | null;
+  cancelledBy?: { id: string; name: string } | null;
+  cancelledAt?: string | null;
+  /** Chỉ có ở chi tiết. */
+  items?: InternalOrderItem[];
+  stockImport?: { id: string; code: string } | null;
+  /** Chỉ có ở danh sách. */
+  _count?: { items: number };
+}
+
 export type BakeryOrderStatus = "ORDERED" | "CONFIRMED" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED";
 
 export interface BakeryOrderItem {

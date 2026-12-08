@@ -39,62 +39,73 @@ model Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  roleId       String
-  role         Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  id                  String   @id @default(cuid())
+  email               String   @unique
+  passwordHash        String
+  name                String
+  roleId              String
+  role                Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
   // Bumped on password change so any JWT issued before that moment is rejected —
   // otherwise a stolen cookie would stay valid for its full 7-day life post-reset.
-  tokenVersion Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  tokenVersion        Int      @default(0)
+  /// Quán là HỘ KINH DOANH — chỉ dùng ở trang Invoice processing (bảng hoá đơn HKD xuất cho KH).
+  isHouseholdBusiness Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   salesOrders               SalesOrder[]
-  salesOrdersProcessed      SalesOrder[]                @relation("SalesOrderProcessedBy")
-  stockImports              StockImport[]               @relation("StockImportCreatedBy")
+  salesOrdersProcessed      SalesOrder[]                    @relation("SalesOrderProcessedBy")
+  stockImports              StockImport[]                   @relation("StockImportCreatedBy")
   reorderThresholds         ProductReorderThreshold[]
   stockChecks               StockCheck[]
   materialWastes            MaterialWaste[]
-  shiftExpenses             ShiftExpense[]              @relation("ShiftExpenseCreatedBy")
-  shiftExpensesPaid         ShiftExpense[]              @relation("ShiftExpensePaidBy")
-  otherExpenses             OtherExpense[]              @relation("OtherExpenseCreatedBy")
-  otherExpensesShop         OtherExpense[]              @relation("OtherExpenseShop")
-  costChecks                CostCheck[]                 @relation("CostCheckShop")
-  costChecksCreated         CostCheck[]                 @relation("CostCheckCreatedBy")
-  materialTransfersFrom     MaterialTransfer[]          @relation("MaterialTransferFrom")
-  materialTransfersTo       MaterialTransfer[]          @relation("MaterialTransferTo")
-  materialTransfersCreated  MaterialTransfer[]          @relation("MaterialTransferCreatedBy")
-  expenseProposals          ExpenseProposal[]           @relation("ExpenseProposalCreatedBy")
-  expenseProposalsApproved  ExpenseProposal[]           @relation("ExpenseProposalApprovedBy")
+  shiftExpenses             ShiftExpense[]                  @relation("ShiftExpenseCreatedBy")
+  shiftExpensesPaid         ShiftExpense[]                  @relation("ShiftExpensePaidBy")
+  otherExpenses             OtherExpense[]                  @relation("OtherExpenseCreatedBy")
+  otherExpensesShop         OtherExpense[]                  @relation("OtherExpenseShop")
+  costChecks                CostCheck[]                     @relation("CostCheckShop")
+  costChecksCreated         CostCheck[]                     @relation("CostCheckCreatedBy")
+  materialTransfersFrom     MaterialTransfer[]              @relation("MaterialTransferFrom")
+  materialTransfersTo       MaterialTransfer[]              @relation("MaterialTransferTo")
+  materialTransfersCreated  MaterialTransfer[]              @relation("MaterialTransferCreatedBy")
+  expenseProposals          ExpenseProposal[]               @relation("ExpenseProposalCreatedBy")
+  expenseProposalsApproved  ExpenseProposal[]               @relation("ExpenseProposalApprovedBy")
   expenseProposalAdvances   ExpenseProposalAdvance[]
-  expenseProposalsRevised   ExpenseProposal[]           @relation("ExpenseProposalRevisionDecidedBy")
-  expenseProposalsSpent     ExpenseProposal[]           @relation("ExpenseProposalSpentBy")
-  expenseProposalsShop      ExpenseProposal[]           @relation("ExpenseProposalShop")
-  expenseProposalsToApprove ExpenseProposal[]           @relation("ExpenseProposalApprover")
+  expenseProposalsRevised   ExpenseProposal[]               @relation("ExpenseProposalRevisionDecidedBy")
+  expenseProposalsSpent     ExpenseProposal[]               @relation("ExpenseProposalSpentBy")
+  expenseProposalsShop      ExpenseProposal[]               @relation("ExpenseProposalShop")
+  expenseProposalsToApprove ExpenseProposal[]               @relation("ExpenseProposalApprover")
   notifications             Notification[]
   pushTokens                PushToken[]
   notificationPreferences   NotificationPreference[]
   recipeVersionsCreated     FinishedGoodRecipeVersion[]
   finishedGoodPricesCreated FinishedGoodPrice[]
-  finishedGoodPricesShop    FinishedGoodPrice[]         @relation("FinishedGoodPriceShop")
-  recipeVersionsShop        FinishedGoodRecipeVersion[] @relation("FinishedGoodRecipeVersionShop")
+  finishedGoodPricesShop    FinishedGoodPrice[]             @relation("FinishedGoodPriceShop")
+  recipeVersionsShop        FinishedGoodRecipeVersion[]     @relation("FinishedGoodRecipeVersionShop")
   posSaleHours              PosSaleHour[]
-  bakerySales               BakerySale[]                @relation("BakerySaleBakery")
-  bakerySalesBought         BakerySale[]                @relation("BakerySaleShop")
-  bakerySalesCreated        BakerySale[]                @relation("BakerySaleCreatedBy")
-  mcpTokens                 McpToken[]                  @relation("McpTokenCreatedBy")
-  shopWarehouse             Warehouse?                  @relation("WarehouseShop")
+  bakerySales               BakerySale[]                    @relation("BakerySaleBakery")
+  bakerySalesBought         BakerySale[]                    @relation("BakerySaleShop")
+  bakerySalesCreated        BakerySale[]                    @relation("BakerySaleCreatedBy")
+  mcpTokens                 McpToken[]                      @relation("McpTokenCreatedBy")
+  shopWarehouse             Warehouse?                      @relation("WarehouseShop")
   finishedGoodMenu          FinishedGoodItemShop[]
   productShops              ProductShop[]
-  bakerySupplier            Supplier?                   @relation("SupplierBakery")
-  bakeryOrdersShop          BakeryOrder[]               @relation("BakeryOrderShop")
-  bakeryOrdersCreated       BakeryOrder[]               @relation("BakeryOrderCreatedBy")
-  bakeryOrdersConfirmed     BakeryOrder[]               @relation("BakeryOrderConfirmedBy")
-  bakeryOrdersPickedUp      BakeryOrder[]               @relation("BakeryOrderPickedUpBy")
-  bakeryOrdersReceived      BakeryOrder[]               @relation("BakeryOrderReceivedBy")
-  bakeryOrdersCancelled     BakeryOrder[]               @relation("BakeryOrderCancelledBy")
+  bakerySupplier            Supplier?                       @relation("SupplierBakery")
+  bakeryOrdersShop          BakeryOrder[]                   @relation("BakeryOrderShop")
+  bakeryOrdersCreated       BakeryOrder[]                   @relation("BakeryOrderCreatedBy")
+  bakeryOrdersConfirmed     BakeryOrder[]                   @relation("BakeryOrderConfirmedBy")
+  bakeryOrdersPickedUp      BakeryOrder[]                   @relation("BakeryOrderPickedUpBy")
+  bakeryOrdersReceived      BakeryOrder[]                   @relation("BakeryOrderReceivedBy")
+  bakeryOrdersCancelled     BakeryOrder[]                   @relation("BakeryOrderCancelledBy")
+  internalOrdersBought      InternalOrder[]                 @relation("InternalOrderBuyer")
+  internalOrdersSold        InternalOrder[]                 @relation("InternalOrderSeller")
+  internalOrdersCreated     InternalOrder[]                 @relation("InternalOrderCreatedBy")
+  internalOrdersConfirmed   InternalOrder[]                 @relation("InternalOrderConfirmedBy")
+  internalOrdersReceived    InternalOrder[]                 @relation("InternalOrderReceivedBy")
+  internalOrdersCancelled   InternalOrder[]                 @relation("InternalOrderCancelledBy")
+  invoiceProcessingsCreated InvoiceProcessing[]             @relation("InvoiceProcessingCreatedBy")
+  invoiceSupplierLinesShop  InvoiceProcessingSupplierLine[]
+  invoiceShopLines          InvoiceProcessingShopLine[]
 }
 
 enum DeadlineKind {
@@ -200,16 +211,19 @@ model FinishedGoodItem {
   active       Boolean               @default(true)
   createdAt    DateTime              @default(now())
 
-  stockCheckFinishedItems    StockCheckFinishedItem[]
-  materialWasteFinishedItems MaterialWasteFinishedItem[]
+  stockCheckFinishedItems       StockCheckFinishedItem[]
+  materialWasteFinishedItems    MaterialWasteFinishedItem[]
+  materialTransferFinishedItems MaterialTransferFinishedItem[]
   // Công thức: nguyên liệu + định lượng cần để làm ra 1 đơn vị đồ thành phẩm/món này — dùng cho tính Check Cost.
-  recipeVersions             FinishedGoodRecipeVersion[]
-  prices                     FinishedGoodPrice[]
-  costCheckSoldItems         CostCheckSoldItem[]
-  posSaleHours               PosSaleHour[]
-  bakerySales                BakerySale[]
-  posItemMappings            PosItemMapping[]
-  shops                      FinishedGoodItemShop[]
+  recipeVersions                FinishedGoodRecipeVersion[]
+  prices                        FinishedGoodPrice[]
+  costCheckSoldItems            CostCheckSoldItem[]
+  posSaleHours                  PosSaleHour[]
+  bakerySales                   BakerySale[]
+  posItemMappings               PosItemMapping[]
+  shops                         FinishedGoodItemShop[]
+  internalOrderItems            InternalOrderItem[]
+  internalOrderPair             InternalOrderPair?
 }
 
 /**
@@ -374,6 +388,8 @@ model Product {
 
   stockImportItems      StockImportItem[]
   bakeryOrderItems      BakeryOrderItem[]
+  internalOrderItems    InternalOrderItem[]
+  internalOrderPair     InternalOrderPair?
   salesOrderItems       SalesOrderItem[]
   reorderThresholds     ProductReorderThreshold[]
   stockCheckItems       StockCheckItem[]
@@ -465,6 +481,7 @@ model Supplier {
   bakeryOrders          BakeryOrder[]
   productPrices         ProductSupplierPrice[]
   materialTransferItems MaterialTransferItem[]
+  invoiceSupplierLines  InvoiceProcessingSupplierLine[]
 }
 
 enum StockTransactionStatus {
@@ -494,29 +511,32 @@ enum TransactionForm {
 // Vì vậy sửa/xoá phiếu nhập **phải gọi** `utils/costCheckImpact` để cảnh báo tạo lại phiếu Check Cost
 // bị ảnh hưởng — cùng luật với phiếu kiểm kê, huỷ và điều chuyển.
 model StockImport {
-  id            String                 @id @default(cuid())
-  code          String                 @unique
-  type          StockImportType        @default(PURCHASE)
+  id              String                 @id @default(cuid())
+  code            String                 @unique
+  type            StockImportType        @default(PURCHASE)
   // Có CẢ GIỜ và là mốc kỳ của Check Cost. Ngày trần 00:00 sẽ khiến hàng nhập cùng ngày với phiếu
   // kiểm đầu kỳ rơi ra ngoài kỳ — ô bên web phải là `datetime-local`.
-  transactionAt DateTime
-  form          TransactionForm        @default(CASH)
-  status        StockTransactionStatus @default(COMPLETED)
-  note          String?
-  warehouseId   String
-  warehouse     Warehouse              @relation(fields: [warehouseId], references: [id])
+  transactionAt   DateTime
+  form            TransactionForm        @default(CASH)
+  status          StockTransactionStatus @default(COMPLETED)
+  note            String?
+  warehouseId     String
+  warehouse       Warehouse              @relation(fields: [warehouseId], references: [id])
   // Mỗi phiếu một NCC (một chuyến giao) — zod bắt buộc khi tạo mới. Vẫn nullable trong DB vì phiếu
   // sinh từ SL nhận của đơn hàng cũ không biết NCC nào.
-  supplierId    String?
-  supplier      Supplier?              @relation(fields: [supplierId], references: [id])
-  createdById   String?
-  createdBy     User?                  @relation("StockImportCreatedBy", fields: [createdById], references: [id])
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
+  supplierId      String?
+  supplier        Supplier?              @relation(fields: [supplierId], references: [id])
+  createdById     String?
+  createdBy       User?                  @relation("StockImportCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
   /// Có giá trị = phiếu TỰ SINH khi quán xác nhận nhận đơn bánh. Màn phiếu nhập không sửa/xoá được
   /// phiếu này — số liệu chỉ đổi qua đơn bánh, để đơn và phiếu không bao giờ lệch nhau.
-  bakeryOrderId String?                @unique
-  bakeryOrder   BakeryOrder?           @relation(fields: [bakeryOrderId], references: [id])
+  bakeryOrderId   String?                @unique
+  bakeryOrder     BakeryOrder?           @relation(fields: [bakeryOrderId], references: [id])
+  /// Tương tự `bakeryOrderId`: phiếu TỰ SINH khi quán mua nhận order nội bộ — khoá ở màn phiếu nhập.
+  internalOrderId String?                @unique
+  internalOrder   InternalOrder?         @relation(fields: [internalOrderId], references: [id])
 
   items  StockImportItem[]
   images StockImportImage[]
@@ -929,7 +949,8 @@ model MaterialTransfer {
   createdBy   User?    @relation("MaterialTransferCreatedBy", fields: [createdById], references: [id])
   createdAt   DateTime @default(now())
 
-  items MaterialTransferItem[]
+  items         MaterialTransferItem[]
+  finishedItems MaterialTransferFinishedItem[]
 
   @@index([fromUserId, transferAt])
   @@index([toUserId, transferAt])
@@ -950,6 +971,22 @@ model MaterialTransferItem {
   note               String?
 
   @@index([productId])
+}
+
+// Đồ thành phẩm điều chuyển — cùng cấu trúc MaterialWasteFinishedItem (1 số lượng, không tách chẵn/lẻ).
+// Chỉ nhận món nhóm THANH_PHAM (chốt ở route): Check Cost quy về nguyên liệu bằng công thức của TỪNG quán,
+// còn món nhóm khác không có trong phiếu kiểm nên quán nhận có "Nhận" mà không bao giờ có tồn để trừ.
+model MaterialTransferFinishedItem {
+  id                 String           @id @default(cuid())
+  materialTransferId String
+  materialTransfer   MaterialTransfer @relation(fields: [materialTransferId], references: [id], onDelete: Cascade)
+  finishedGoodItemId String
+  finishedGoodItem   FinishedGoodItem @relation(fields: [finishedGoodItemId], references: [id])
+  quantity           Decimal          @db.Decimal(18, 3)
+  note               String?
+
+  @@unique([materialTransferId, finishedGoodItemId])
+  @@index([finishedGoodItemId])
 }
 
 // Chờ duyệt → Đã duyệt | Từ chối. Sau khi duyệt: người lập tự chi thì bấm thẳng Đã chi; kế toán
@@ -1103,6 +1140,9 @@ enum NotificationType {
   BAKERY_ORDER_RESPONDED
   BAKERY_ORDER_DELIVERY
   BAKERY_ORDER_FINISHED
+  INTERNAL_ORDER_CREATED
+  INTERNAL_ORDER_RESPONDED
+  INTERNAL_ORDER_FINISHED
 }
 
 /**
@@ -1377,4 +1417,140 @@ model BakeryOrderItem {
 
   @@unique([bakeryOrderId, productId])
   @@index([productId])
+}
+
+/// Cặp hàng ORDER NỘI BỘ: cùng một món nhìn từ hai phía. Bên BÁN coi nó là đồ thành phẩm (`THANH_PHAM`,
+/// có công thức NVL — Check Cost bên bán quy SL đã bán về NVL qua công thức này); bên MUA coi nó là hàng
+/// hoá (giá vốn = giá nội bộ, vào cột "Nhận" qua phiếu nhập kho tự sinh). Hai bên phải CÙNG ĐƠN VỊ —
+/// server chặn lúc khai cặp, vì SL trên đơn được dùng nguyên cho cả hai phía.
+model InternalOrderPair {
+  id                 String           @id @default(cuid())
+  finishedGoodItemId String           @unique
+  finishedGoodItem   FinishedGoodItem @relation(fields: [finishedGoodItemId], references: [id], onDelete: Cascade)
+  productId          String           @unique
+  product            Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt          DateTime         @default(now())
+}
+
+enum InternalOrderStatus {
+  ORDERED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+/// Order nội bộ: quán MUA đặt → quán BÁN xác nhận (chốt giá) → quán mua nhận (TỰ SINH phiếu nhập kho cho
+/// kho bên mua). Không có bước vận chuyển. Đơn COMPLETED được Check Cost của BÊN BÁN đọc thẳng làm doanh
+/// thu + định mức NVL, CỘNG THÊM vào doanh số POS (khác tiệm bánh, nơi "Bánh bán ra" THAY cho POS).
+model InternalOrder {
+  id            String              @id @default(cuid())
+  code          String              @unique
+  status        InternalOrderStatus @default(ORDERED)
+  buyerUserId   String
+  buyerUser     User                @relation("InternalOrderBuyer", fields: [buyerUserId], references: [id])
+  sellerUserId  String
+  sellerUser    User                @relation("InternalOrderSeller", fields: [sellerUserId], references: [id])
+  deliveryOn    DateTime            @db.Date
+  note          String?
+  createdById   String?
+  createdBy     User?               @relation("InternalOrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime            @default(now())
+  confirmedById String?
+  confirmedBy   User?               @relation("InternalOrderConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  confirmedAt   DateTime?
+  receivedById  String?
+  receivedBy    User?               @relation("InternalOrderReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  /// Có CẢ GIỜ — vừa là `transactionAt` của phiếu nhập tự sinh, vừa là mốc kỳ Check Cost bên bán. Một
+  /// mốc chung cho hai phía nên đơn luôn rơi vào cùng kỳ ở cả hai quán.
+  receivedAt    DateTime?
+  cancelledById String?
+  cancelledBy   User?               @relation("InternalOrderCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelledAt   DateTime?
+
+  items       InternalOrderItem[]
+  stockImport StockImport?
+
+  @@index([buyerUserId, createdAt])
+  @@index([sellerUserId, status])
+  @@index([status, receivedAt])
+}
+
+model InternalOrderItem {
+  id                 String           @id @default(cuid())
+  internalOrderId    String
+  internalOrder      InternalOrder    @relation(fields: [internalOrderId], references: [id], onDelete: Cascade)
+  /// Hàng hoá bên mua nhận (vào phiếu nhập kho).
+  productId          String
+  product            Product          @relation(fields: [productId], references: [id])
+  /// Đồ thành phẩm bên bán — CHỤP từ cặp lúc đặt, để xoá/đổi cặp về sau không làm đổi đơn cũ.
+  finishedGoodItemId String
+  finishedGoodItem   FinishedGoodItem @relation(fields: [finishedGoodItemId], references: [id])
+  orderedQty         Decimal          @db.Decimal(18, 3)
+  /// NULL = bước đó chưa tới.
+  confirmedQty       Decimal?         @db.Decimal(18, 3)
+  receivedQty        Decimal?         @db.Decimal(18, 3)
+  /// Giá nội bộ = giá vốn hàng hoá, CHỐT lúc bên bán xác nhận — đổi giá vốn về sau không làm đổi đơn.
+  unitPrice          Decimal?         @db.Decimal(18, 2)
+  note               String?
+
+  @@unique([internalOrderId, productId])
+  @@index([productId])
+  @@index([finishedGoodItemId])
+}
+
+/// Phiếu xử lý hoá đơn theo kỳ (trang Invoice processing). Bảng NCC là SỐ CHỤP lúc lập phiếu từ phiếu
+/// nhập kho — sửa phiếu nhập về sau không làm đổi phiếu này, người dùng sửa tay ô Tổng tiền nếu cần.
+model InvoiceProcessing {
+  id                   String   @id @default(cuid())
+  code                 String   @unique
+  fromAt               DateTime
+  toAt                 DateTime
+  /// Tổng HD xuất KH — người dùng nhập. NULL = chưa nhập.
+  customerInvoiceTotal Decimal? @db.Decimal(18, 2)
+  /// % VAT áp cho bảng "Tiền hoá đơn từ HKD cho KH" (8 = 8%).
+  hkdVatPercent        Decimal? @db.Decimal(5, 2)
+  createdById          String?
+  createdBy            User?    @relation("InvoiceProcessingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  supplierLines InvoiceProcessingSupplierLine[]
+  shopLines     InvoiceProcessingShopLine[]
+
+  @@index([createdAt])
+}
+
+/// Một dòng (NCC, quán) của bảng tổng hợp tiền hàng NCC. Không có @@unique vì `supplierId` nullable
+/// (phiếu nhập cũ không có NCC) — NULL trong UNIQUE không chặn được gì.
+model InvoiceProcessingSupplierLine {
+  id                  String            @id @default(cuid())
+  invoiceProcessingId String
+  invoiceProcessing   InvoiceProcessing @relation(fields: [invoiceProcessingId], references: [id], onDelete: Cascade)
+  supplierId          String?
+  supplier            Supplier?         @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  shopUserId          String
+  shopUser            User              @relation(fields: [shopUserId], references: [id], onDelete: Cascade)
+  /// Tổng tiền hàng (chưa VAT) cộng từ phiếu nhập lúc lập phiếu — giữ để biết ô đã bị sửa tay.
+  systemAmount        Decimal           @db.Decimal(18, 2)
+  /// Tổng tiền (chưa VAT) — sửa tay được.
+  amount              Decimal           @db.Decimal(18, 2)
+  /// % VAT (8 = 8%). NULL = chưa điền.
+  vatPercent          Decimal?          @db.Decimal(5, 2)
+  /// false = NCC này bị bỏ chọn trên phiếu: dòng ẩn và KHÔNG tính vào bất kỳ tổng nào (bảng NCC, bảng
+  /// HKD, dòng mua ngoài). Chọn theo NCC nên mọi dòng cùng NCC của một phiếu luôn cùng giá trị.
+  included            Boolean           @default(true)
+
+  @@index([invoiceProcessingId])
+}
+
+/// Tiền hàng HĐ KH các quán hộ kinh doanh đã xuất trong kỳ — người dùng nhập.
+model InvoiceProcessingShopLine {
+  id                  String            @id @default(cuid())
+  invoiceProcessingId String
+  invoiceProcessing   InvoiceProcessing @relation(fields: [invoiceProcessingId], references: [id], onDelete: Cascade)
+  shopUserId          String
+  shopUser            User              @relation(fields: [shopUserId], references: [id], onDelete: Cascade)
+  issuedAmount        Decimal           @db.Decimal(18, 2)
+
+  @@unique([invoiceProcessingId, shopUserId])
 }

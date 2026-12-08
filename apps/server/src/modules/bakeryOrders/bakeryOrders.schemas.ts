@@ -65,8 +65,18 @@ export const bakeryOrderReceivedEditSchema = z.object({
 /** Ô lọc để trống gửi "" — coi như không lọc. */
 const blankAsUndefined = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
 
+/**
+ * Lọc NHIỀU trạng thái: "ORDERED,CONFIRMED". Một giá trị đơn vẫn hợp lệ — app/web bản cũ gửi đúng một trạng
+ * thái. Trả mảng (rỗng = không lọc).
+ */
+const statusList = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean))
+  .pipe(z.array(z.enum(STATUSES, { error: "Trạng thái order bánh không hợp lệ" })));
+
 export const bakeryOrderListQuerySchema = z.object({
-  status: blankAsUndefined(z.enum(STATUSES)),
+  status: statusList,
   shopUserId: blankAsUndefined(z.string()),
   supplierId: blankAsUndefined(z.string()),
   /** Lọc theo NGÀY LẬP đơn (`createdAt`, ngày giờ VN), không theo ngày giao. */

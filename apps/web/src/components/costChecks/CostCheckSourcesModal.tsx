@@ -84,18 +84,40 @@ function buildRows(data: CostCheckSources, tab: CostCheckSourceTab): SourceRow[]
         originalQty: splitQty(it.wholeQuantity, it.looseQuantity, product),
         qtyInRecipeUnit: it.qtyInRecipeUnit,
       })),
+      ...(data.received.transfersInFinished ?? []).map((it, i) => ({
+        key: `tinfg-${it.id}-${i}`,
+        href: `/material-transfers/${it.id}`,
+        code: it.code,
+        at: it.at,
+        kind: "Nhận đồ thành phẩm",
+        detail: `Từ ${it.shopName}: ${it.finishedGoodName} — ${formatNumber(it.perUnit)} ${product.recipeUnitName}/món theo công thức lúc chuyển`,
+        originalQty: `${formatNumber(it.quantity)} món`,
+        qtyInRecipeUnit: it.qtyInRecipeUnit,
+      })),
     ];
   } else if (tab === "transferOut") {
-    rows = data.transferOut.items.map((it, i) => ({
-      key: `tout-${it.id}-${i}`,
-      href: `/material-transfers/${it.id}`,
-      code: it.code,
-      at: it.at,
-      kind: "Điều chuyển đi",
-      detail: `Tới ${it.shopName}`,
-      originalQty: splitQty(it.wholeQuantity, it.looseQuantity, product),
-      qtyInRecipeUnit: it.qtyInRecipeUnit,
-    }));
+    rows = [
+      ...data.transferOut.items.map((it, i) => ({
+        key: `tout-${it.id}-${i}`,
+        href: `/material-transfers/${it.id}`,
+        code: it.code,
+        at: it.at,
+        kind: "Điều chuyển đi",
+        detail: `Tới ${it.shopName}`,
+        originalQty: splitQty(it.wholeQuantity, it.looseQuantity, product),
+        qtyInRecipeUnit: it.qtyInRecipeUnit,
+      })),
+      ...(data.transferOut.finished ?? []).map((it, i) => ({
+        key: `toutfg-${it.id}-${i}`,
+        href: `/material-transfers/${it.id}`,
+        code: it.code,
+        at: it.at,
+        kind: "Chuyển đồ thành phẩm đi",
+        detail: `Tới ${it.shopName}: ${it.finishedGoodName} — ${formatNumber(it.perUnit)} ${product.recipeUnitName}/món theo công thức lúc chuyển`,
+        originalQty: `${formatNumber(it.quantity)} món`,
+        qtyInRecipeUnit: it.qtyInRecipeUnit,
+      })),
+    ];
   } else {
     rows = [
       ...data.wasted.raw.map((it, i) => ({

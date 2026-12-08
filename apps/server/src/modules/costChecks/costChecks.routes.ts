@@ -9,6 +9,7 @@ import {
   costCheckDetailInclude,
   costCheckListInclude,
   createCostCheck,
+  loadInternalSalesForPeriod,
   loadPosSalesForPeriod,
   type FinancialSummary,
   type MaterialRow,
@@ -77,6 +78,8 @@ costChecksRouter.get("/pos-preview", requirePermission("COST_CHECKS"), async (re
   }
 
   const sales = await loadPosSalesForPeriod(query.userId, opening, closing);
+  // Cùng bộ nạp với lúc tạo phiếu, để con số xem trước khớp con số chốt.
+  const internalSales = await loadInternalSalesForPeriod(query.userId, opening, closing);
   const finishedGoods = await prisma.finishedGoodItem.findMany({
     where: { id: { in: [...sales.byItem.keys()] } },
     select: { id: true, code: true, name: true, category: true, unit: { select: { name: true } } },
@@ -90,6 +93,11 @@ costChecksRouter.get("/pos-preview", requirePermission("COST_CHECKS"), async (re
     items: [...sales.byItem]
       .map(([finishedGoodItemId, quantity]) => ({ finishedGoodItem: byId.get(finishedGoodItemId) ?? null, quantity }))
       .sort((a, b) => (a.finishedGoodItem?.name ?? "").localeCompare(b.finishedGoodItem?.name ?? "")),
+    // Order nội bộ quán này đã bán trong kỳ — Check Cost cộng thêm vào doanh thu + định mức.
+    internal: {
+      lineCount: internalSales.length,
+      amount: internalSales.reduce((sum, it) => sum + it.amount, 0),
+    },
   });
 });
 

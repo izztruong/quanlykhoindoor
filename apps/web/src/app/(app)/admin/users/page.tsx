@@ -34,7 +34,7 @@ export default function UsersPage() {
   const createUser = useCreateUser();
   const deleteUser = useDeleteUser();
 
-  const [form, setForm] = useState({ email: "", password: "", name: "", roleId: "" });
+  const [form, setForm] = useState({ email: "", password: "", name: "", roleId: "", isHouseholdBusiness: false });
   const [error, setError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<ManagedUser | null>(null);
@@ -47,6 +47,8 @@ export default function UsersPage() {
   // Mặc định chọn vai trò không phải hệ thống đầu tiên (thường là "Quán") cho khỏi lỡ tay tạo admin.
   const defaultRoleId = assignableRoles.find((role) => !role.isSystem)?.id ?? assignableRoles[0]?.id ?? "";
   const formRoleId = form.roleId || defaultRoleId;
+  // Cờ Hộ kinh doanh chỉ có nghĩa với tài khoản quán.
+  const formRoleIsShop = roles.find((role) => role.id === formRoleId)?.isShop ?? false;
 
   const columns = useMemo<ColumnDef<ManagedUser>[]>(
     () => [
@@ -55,7 +57,12 @@ export default function UsersPage() {
       {
         header: "Vai trò",
         id: "role",
-        cell: ({ row }) => <Badge tone={row.original.role.isSystem ? "blue" : "gray"}>{row.original.role.name}</Badge>,
+        cell: ({ row }) => (
+          <span className="flex items-center gap-1">
+            <Badge tone={row.original.role.isSystem ? "blue" : "gray"}>{row.original.role.name}</Badge>
+            {row.original.isHouseholdBusiness && <Badge tone="green">Hộ kinh doanh</Badge>}
+          </span>
+        ),
       },
       { header: "Ngày tạo", accessorFn: (row) => formatDateTime(row.createdAt), id: "createdAt" },
       {
@@ -112,9 +119,9 @@ export default function UsersPage() {
     e.preventDefault();
     setError(null);
     createUser.mutate(
-      { ...form, roleId: formRoleId },
+      { ...form, roleId: formRoleId, isHouseholdBusiness: formRoleIsShop && form.isHouseholdBusiness },
       {
-        onSuccess: () => setForm({ email: "", password: "", name: "", roleId: "" }),
+        onSuccess: () => setForm({ email: "", password: "", name: "", roleId: "", isHouseholdBusiness: false }),
         onError: (err) => setError(err instanceof ApiError ? err.message : "Tạo tài khoản thất bại"),
       },
     );
@@ -168,6 +175,17 @@ export default function UsersPage() {
                 <UserPlus size={16} />
                 Tạo tài khoản
               </Button>
+              {formRoleIsShop && (
+                <label className="flex items-center gap-2 text-sm text-slate-600 md:col-span-5">
+                  <input
+                    type="checkbox"
+                    checked={form.isHouseholdBusiness}
+                    onChange={(e) => setForm((f) => ({ ...f, isHouseholdBusiness: e.target.checked }))}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  Quán là Hộ kinh doanh
+                </label>
+              )}
             </form>
             {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
           </CardBody>
@@ -213,9 +231,11 @@ function EditUserForm({ user, roles, actor, isLastAdmin, onDone }: EditUserFormP
   const [name, setName] = useState(user.name);
   const [roleId, setRoleId] = useState(user.role.id);
   const [password, setPassword] = useState("");
+  const [isHouseholdBusiness, setIsHouseholdBusiness] = useState(user.isHouseholdBusiness);
   const [error, setError] = useState<string | null>(null);
 
   const isSelf = user.id === actor?.id;
+  const roleIsShop = roles.find((role) => role.id === roleId)?.isShop ?? false;
   // Vai trò đang giữ luôn nằm trong danh sách để ô chọn không tự nhảy sang vai trò khác.
   const selectableRoles = roles.filter((role) => role.id === user.role.id || isAssignable(role, actor));
   const roleLocked = isSelf || isLastAdmin;
@@ -224,7 +244,7 @@ function EditUserForm({ user, roles, actor, isLastAdmin, onDone }: EditUserFormP
     e.preventDefault();
     setError(null);
     updateUser.mutate(
-      { id: user.id, name, roleId, password },
+      { id: user.id, name, roleId, password, isHouseholdBusiness: roleIsShop && isHouseholdBusiness },
       { onSuccess: onDone, onError: (err) => setError(err instanceof ApiError ? err.message : "Lưu tài khoản thất bại") },
     );
   }
@@ -250,6 +270,17 @@ function EditUserForm({ user, roles, actor, isLastAdmin, onDone }: EditUserFormP
           </p>
         )}
       </div>
+      {roleIsShop && (
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            checked={isHouseholdBusiness}
+            onChange={(e) => setIsHouseholdBusiness(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Quán là Hộ kinh doanh
+        </label>
+      )}
       <div className="flex flex-col gap-1">
         <label className="text-sm font-medium text-slate-600">Đặt lại mật khẩu</label>
         <Input

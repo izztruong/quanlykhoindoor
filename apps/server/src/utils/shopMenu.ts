@@ -212,3 +212,31 @@ export async function grantProductsToShop(
     skipDuplicates: true,
   });
 }
+
+type FinishedGoodItemShopTx = Pick<Prisma.TransactionClient, "finishedGoodItem" | "finishedGoodItemShop">;
+
+/**
+ * Bản song sinh của `grantProductsToShop` cho MENU MÓN — dùng khi đồ thành phẩm được điều chuyển tới
+ * quán nhận. Cùng lý do (thiếu nó thì phiếu kiểm của quán nhận không hiện dòng, Check Cost tính tồn
+ * cuối kỳ bằng 0) và cùng bẫy: CHỈ gán cho món ĐÃ có danh sách quán, gán cho món chưa gán quán nào là
+ * thu hẹp nó về đúng quán nhận.
+ */
+export async function grantFinishedItemsToShop(
+  tx: FinishedGoodItemShopTx,
+  shopUserId: string,
+  finishedGoodItemIds: string[],
+): Promise<void> {
+  const ids = [...new Set(finishedGoodItemIds)];
+  if (ids.length === 0) return;
+
+  const constrained = await tx.finishedGoodItem.findMany({
+    where: { id: { in: ids }, shops: { some: {} } },
+    select: { id: true },
+  });
+  if (constrained.length === 0) return;
+
+  await tx.finishedGoodItemShop.createMany({
+    data: constrained.map((it) => ({ shopUserId, finishedGoodItemId: it.id })),
+    skipDuplicates: true,
+  });
+}

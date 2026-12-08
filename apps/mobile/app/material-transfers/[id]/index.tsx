@@ -36,6 +36,13 @@ export default function TransferDetailScreen() {
           <InfoRow label="Giá vốn" value={item.costPrice == null ? "—" : formatCurrency(item.costPrice)} />
           <InfoRow label="Ghi chú" value={item.note || "—"} />
         </CardBody></Card>)}
+        {(r.finishedItems ?? []).map((item) => <Card key={item.id}><CardBody style={{ paddingTop: spacing.lg, gap: spacing.sm }}>
+          <CardTitle>{item.finishedGoodItem.name}</CardTitle>
+          <InfoRow label="Loại" value="Đồ thành phẩm" />
+          <InfoRow label="Mã · ĐVT" value={`${item.finishedGoodItem.code} · ${item.finishedGoodItem.unit?.name ?? "—"}`} />
+          <InfoRow label="Số lượng" value={formatNumber(item.quantity)} />
+          <InfoRow label="Ghi chú" value={item.note || "—"} />
+        </CardBody></Card>)}
       </Screen>}
   </>;
 }

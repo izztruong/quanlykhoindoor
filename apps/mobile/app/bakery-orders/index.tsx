@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { BakeryOrderSummarySheet } from "@/components/bakeryOrders/BakeryOrderSummarySheet";
 import { DateRangeFilter, currentMonthRange, formatRangeLabel } from "@/components/filters/DateRangeFilter";
 import { FilterBar } from "@/components/filters/FilterBar";
@@ -22,18 +22,24 @@ import {
 } from "@/lib/bakeryOrder";
 import { formatDateOnly, formatDateVN } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
-import { colors, fontSize, spacing } from "@/lib/theme";
+import { colors, fontSize, radius, spacing } from "@/lib/theme";
 import type { AuthUser, BakeryOrder, BakeryOrderStatus } from "@/types";
 
 /**
  * Mỗi vai trò mở danh sách ra là thấy ngay việc của mình — y như bản web: tiệm bánh thấy đơn chờ xác
  * nhận, người vận chuyển thấy đơn chờ lấy. Quán và admin thấy hết.
  */
-function defaultStatus(user: AuthUser | null | undefined): BakeryOrderStatus | "" {
-  if (!user || user.isSystem) return "";
-  if (user.isBakery) return "ORDERED";
-  if (!user.isShop && user.permissions.includes("BAKERY_ORDERS.PICKUP")) return "CONFIRMED";
-  return "";
+function defaultStatuses(user: AuthUser | null | undefined): BakeryOrderStatus[] {
+  if (!user || user.isSystem) return [];
+  if (user.isBakery) return ["ORDERED"];
+  if (!user.isShop && user.permissions.includes("BAKERY_ORDERS.PICKUP")) return ["CONFIRMED"];
+  return [];
+}
+
+/** Bật/tắt một trạng thái, giữ thứ tự theo danh sách trạng thái — useFilterSheet so bằng JSON nên thứ tự phải ổn định. */
+function toggleStatus(current: BakeryOrderStatus[], status: BakeryOrderStatus): BakeryOrderStatus[] {
+  const next = current.includes(status) ? current.filter((s) => s !== status) : [...current, status];
+  return BAKERY_ORDER_STATUS_OPTIONS.map((o) => o.value).filter((v) => next.includes(v));
 }
 
 export default function BakeryOrdersScreen() {
@@ -42,7 +48,7 @@ export default function BakeryOrdersScreen() {
   // Lọc ngày lập mặc định TẮT: luôn lọc theo tháng sẽ làm khuất đơn còn dở đặt từ tháng trước (vd đơn
   // chờ tiệm bánh xác nhận qua ranh tháng). Bật công tắc mới gửi from/to.
   const filter = useFilterSheet(() => ({
-    status: defaultStatus(user) as string,
+    statuses: defaultStatuses(user),
     shopUserId: "",
     byDate: false,
     range: currentMonthRange(),
@@ -52,7 +58,8 @@ export default function BakeryOrdersScreen() {
   const { data: shops = [] } = useUserOptions({ scope: "shopOnly", enabled: scopeAll });
   // Một bộ tham số dùng chung cho danh sách và tấm "Tổng hợp đơn" — để tổng luôn khớp đúng các đơn đang thấy.
   const listParams = {
-    status: applied.status || undefined,
+    // Nhiều trạng thái gửi dạng "ORDERED,CONFIRMED"; không chọn gì = mọi trạng thái.
+    status: applied.statuses.length > 0 ? applied.statuses.join(",") : undefined,
     shopUserId: applied.shopUserId || undefined,
     from: applied.byDate ? applied.range.from : undefined,
     to: applied.byDate ? applied.range.to : undefined,
@@ -62,7 +69,9 @@ export default function BakeryOrdersScreen() {
 
   const summary: string[] = [];
   if (applied.byDate) summary.push(`Lập ${formatRangeLabel(applied.range)}`);
-  if (applied.status) summary.push(BAKERY_ORDER_STATUS_LABEL[applied.status as BakeryOrderStatus]);
+  // Quá 2 trạng thái thì ghi số lượng cho dòng tóm tắt khỏi dài.
+  if (applied.statuses.length > 2) summary.push(`${applied.statuses.length} trạng thái`);
+  else summary.push(...applied.statuses.map((s) => BAKERY_ORDER_STATUS_LABEL[s]));
   const shopName = shops.find((s) => s.id === applied.shopUserId)?.name;
   if (shopName) summary.push(shopName);
   if (summary.length === 0) summary.push("Tất cả đơn");
@@ -136,14 +145,26 @@ export default function BakeryOrdersScreen() {
         {draft.byDate ? (
           <DateRangeFilter value={draft.range} onChange={(range) => filter.patchDraft({ range })} label="Ngày lập" />
         ) : null}
-        <Select
-          label="Trạng thái"
-          value={draft.status}
-          onChange={(status) => filter.patchDraft({ status })}
-          emptyLabel="Tất cả trạng thái"
-          options={BAKERY_ORDER_STATUS_OPTIONS}
-          searchable={false}
-        />
+        <View style={styles.statusField}>
+          <Text style={styles.switchLabel}>Trạng thái</Text>
+          <View style={styles.chips}>
+            {BAKERY_ORDER_STATUS_OPTIONS.map((opt) => {
+              const active = draft.statuses.includes(opt.value);
+              return (
+                <Pressable
+                  key={opt.value}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: active }}
+                  onPress={() => filter.patchDraft({ statuses: toggleStatus(draft.statuses, opt.value) })}
+                  style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.hint}>Không chọn trạng thái nào = tất cả.</Text>
+        </View>
         {scopeAll ? (
           <Select
             label="Quán"
@@ -173,4 +194,19 @@ const styles = StyleSheet.create({
   summary: { fontSize: fontSize.sm, color: colors.textMuted },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   switchLabel: { fontSize: fontSize.sm, fontWeight: "600", color: colors.textMuted },
+  statusField: { gap: spacing.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  chipActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  chipText: { fontSize: fontSize.sm, color: colors.text },
+  chipTextActive: { color: colors.primary, fontWeight: "600" },
+  pressed: { opacity: 0.7 },
+  hint: { fontSize: fontSize.xs, color: colors.textFaint },
 });

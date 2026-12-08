@@ -173,6 +173,11 @@ export default function StockImportsPage() {
         </CardHeader>
         <CardBody className="p-0">
           <DataTable columns={columns} data={data?.items ?? []} isLoading={isLoading} />
+          {/* Cộng cột "Tổng tiền vốn" của CẢ bộ lọc (server cộng), không phải của 20 dòng đang xem. */}
+          <div className="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+            <span className="font-medium text-slate-500">Tổng tiền (theo bộ lọc)</span>
+            <span className="font-semibold text-slate-800">{formatCurrency(data?.sumCostAmount ?? 0)}</span>
+          </div>
           <Pagination
             page={page}
             pageSize={pageSize}

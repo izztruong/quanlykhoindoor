@@ -64,3 +64,17 @@ export function transferInItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransfe
 export function transferOutItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferItemWhereInput {
   return { materialTransfer: { fromUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
 }
+
+/**
+ * Đồ thành phẩm nhận điều chuyển — quy về nguyên liệu bằng công thức CỦA QUÁN ĐƯỢC CHECK, có hiệu lực
+ * lúc chuyển, rồi cộng vào cột "Nhận". Dùng công thức quán mình (không phải quán gửi) để khớp với cách
+ * phiếu kiểm của chính quán này quy đổi món đó ở tồn cuối kỳ.
+ */
+export function transferInFinishedItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferFinishedItemWhereInput {
+  return { materialTransfer: { toUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
+}
+
+/** Đồ thành phẩm điều chuyển đi — cộng vào cột "Xuất", cùng luật quy đổi như chiều nhận. */
+export function transferOutFinishedItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferFinishedItemWhereInput {
+  return { materialTransfer: { fromUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
+}

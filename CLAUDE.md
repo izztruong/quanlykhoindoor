@@ -180,7 +180,7 @@ trùng lặp và file sẽ phình (đã từng lên 4.400 token, hơn cả CLAUD
 |---|---|---|---|
 | `PN` nhập kho | `DH` đơn hàng | `KT` kiểm kê quán | `PH` huỷ nguyên liệu |
 | `DC` điều chuyển | `CC` Check Cost | | |
-| `DX` đề xuất chi | `DB` đơn bánh | | |
+| `DX` đề xuất chi | `DB` đơn bánh | `HD` Invoice processing | `NB` order nội bộ |
 
 **Ngoại lệ: phiếu nhập kho nhận mã do NGƯỜI DÙNG đặt** khi nhập Excel — cột "Mã phiếu" trong file là
 mã thật, lưu thẳng vào DB; để trống hoặc tạo từ form thì mới tự sinh `PN…`. Mã vẫn **duy nhất toàn
@@ -205,7 +205,7 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   — `computeCostCheckReport` và module `costCheckSources` (bấm ô số xem phiếu gốc) cùng gọi. Đổi nguồn thì sửa ở đó;
   viết `where` tại chỗ là danh sách phiếu hiện ra lệch với số trên phiếu. Quy đổi đơn vị thì vẫn chép ở cả hai.
 - `costChecks` đọc dữ liệu của 5 module khác (`StockCheck`, `MaterialWasteItem`,
-  `MaterialTransferItem`, `StockImportItem`, `FinishedGoodRecipeItem`) — đổi schema mấy bảng đó thì
+  `MaterialTransferItem` + `MaterialTransferFinishedItem`, `StockImportItem`, `FinishedGoodRecipeItem`) — đổi schema mấy bảng đó thì
   phải ngó lại Check Cost. Dòng huỷ chỉ được trừ khi `deductInCostCheck = true` (ô "Trừ CC", quyền
   `MATERIAL_WASTE.DEDUCT`); đổi ô đó cũng phải gọi `costCheckImpact`.
 - **Cột "Nhận trong kỳ" của Check Cost = phiếu nhập kho của kho quán**, nối qua
@@ -229,6 +229,14 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   Lập tay phiếu nhập từ NCC tiệm bánh **chỉ cảnh báo** trên form (quán có lúc mua bánh lẻ) — lập trùng
   đợt hàng là Check Cost tính nhận hai lần. Mỗi bước có quyền riêng **và** chốt đúng phía (tiệm bánh
   xác nhận, quán nhận) trong service, vì quyền theo action không phân biệt được quán với tiệm bánh.
+- **Order nội bộ (`internalOrders`) cũng TỰ SINH phiếu nhập kho** cho kho quán MUA lúc quán mua bấm "Đã nhận"
+  (`StockImport.internalOrderId`, khoá sửa/xoá ở `stockImports` y như phiếu Order bánh; sửa qua `PUT /internal-orders/:id/received`),
+  **và đi vào Check Cost của quán BÁN**: `computeCostCheckReport` cộng `receivedQty × unitPrice` vào doanh thu (nhóm theo
+  `Product.type` của hàng bên mua: NVL/Cốc → Trà, ĐAV → ĐAV, Bánh → Bánh, cộng cả `revenueInternal`) và cộng định mức NVL theo
+  công thức đồ thành phẩm của quán bán vào `theoretical`. Cùng mốc `receivedAt` gte/lte như phiếu nhập, nên một order rơi đúng một
+  kỳ ở cả hai bên. Hàng đặt được qua **cặp** `InternalOrderPair` (một đồ thành phẩm `THANH_PHAM` ↔ một hàng hoá, cùng đơn vị); giá
+  nội bộ = `Product.costPrice`, chốt vào dòng lúc quán bán xác nhận. **Quán bán không được là tiệm bánh** — Check Cost tiệm bánh
+  đọc "Bánh bán ra" thay cho POS và bỏ qua order nội bộ. Đổi schema `InternalOrderItem` thì ngó lại Check Cost.
 - **`StockImportItem.vatPercent` CHỐT vào dòng** (chỉ để hiển thị giá/thành tiền có VAT; Check Cost không đọc).
   Mọi đường ghi dòng phiếu nhập — POST/PUT/bulk-import ở `stockImports` **và** phiếu tự sinh ở `bakeryOrders` —
   phải đi qua `withCatalogVat` (`utils/vat.ts`): thiếu trường thì lấy VAT danh mục, `null` = cố ý không VAT.
@@ -253,6 +261,11 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   kiểm không hiện dòng, nên Check Cost tính tồn cuối kỳ bằng 0. Hàm đó **chỉ gán cho hàng ĐÃ có danh
   sách quán** — hàng chưa gán quán nào vốn đã hiện ở mọi quán, thêm một dòng gán là THU HẸP nó về
   đúng quán nhận và làm mọi quán khác mất hàng.
+  **Đồ thành phẩm điều chuyển** (`MaterialTransferFinishedItem`) theo đúng bộ luật đó với menu món:
+  kiểm menu quán gửi, `grantFinishedItemsToShop` cho quán nhận ở POST/PUT; **chỉ nhóm `THANH_PHAM`**
+  (chặn ở server — món nhóm khác không có trong phiếu kiểm nên quán nhận có "Nhận" mà không bao giờ có
+  tồn để trừ). Check Cost quy về nguyên liệu bằng công thức **của quán được check** lúc chuyển. Đường
+  Excel cố ý chưa nhận dòng thành phẩm (trả 400).
 - **Ẩn một hàng hoá khỏi quán KHÔNG phải "bỏ qua"**: Check Cost không thấy dòng kiểm kê thì tính tồn
   đầu/cuối kỳ bằng **0**, nên `actualUsed` phồng lên bằng cả lượng tồn. Đường ghi `ProductShop` vì
   vậy trả 409 kèm `hasHistory` (hàng quán đó đã từng kiểm khác 0) ngoài `willBecomeGlobal`.
@@ -287,10 +300,14 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - **`computeCostCheckReport` tự chọn nguồn bán ra khi không được truyền `sales`** — phiếu tiệm bánh đi
   đọc `PosSaleHour` sẽ được tập RỖNG và ra `theoretical = 0` cho mọi nguyên liệu: một báo cáo trông
   bình thường nhưng sai sạch, **im lặng**. Chốt đó nằm TRONG hàm, đừng dời ra call site.
+- **`invoiceProcessing` đọc `StockImportItem.costAmount`** (phiếu COMPLETED, bỏ phiếu tự sinh từ Order bánh và order nội bộ, quán = chủ
+  kho) và **chụp** tổng (NCC, quán) vào phiếu lúc lập — sửa phiếu nhập về sau không làm đổi phiếu đó. Đổi schema phiếu nhập
+  thì ngó lại. Cờ `User.isHouseholdBusiness` chỉ dùng ở đây; schema user để nó `optional()` **không default** vì app cũ không gửi.
 - `utils/deadlines` được gọi lúc tạo đơn (`salesOrders`) và lúc tạo/sửa phiếu (`stockChecks`).
 - **Thông báo đẩy** gắn ở route của `salesOrders` (tạo, tick "Đã xử lý" lần đầu, huỷ),
   `expenseProposals` (tạo, duyệt/từ chối, tạm ứng/tạm ứng thêm, hoàn thành) và `bakeryOrders`
-  (mọi bước trừ admin sửa SL nhận — báo phía còn lại, cộng người vận chuyển khi cần vận chuyển)
+  (mọi bước trừ admin sửa SL nhận — báo phía còn lại, cộng người vận chuyển khi cần vận chuyển), `internalOrders`
+  (cùng luật: mọi bước trừ admin sửa SL nhận, báo phía còn lại)
   qua `modules/notifications`. Sửa các luồng
   đó phải giữ lời gọi, và luôn gọi **sau** khi ghi DB/commit, **không await** — xem chú thích
   `notifyInBackground`. Thêm loại mới = enum `NotificationType` + một dòng `NOTIFICATION_CATALOG`.
@@ -299,7 +316,7 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - Người nhận thông báo "đơn cần duyệt" phải có **cả** `ORDERS.APPROVE` lẫn `DATA.SCOPE_ALL`: thiếu
   phạm vi thì `assertOwner` trả 404 và thông báo bấm vào không mở được đơn.
 - **Tool MCP (`modules/mcp/tools/`) đọc thẳng bảng của nhiều module** — `SalesOrder`,
-  `StockImportItem`, `ShiftExpense`, `ExpenseProposalSpentItem`, `OtherExpense`, `MaterialTransferItem`, `StockCheck` (+ `Item`/`FinishedItem`),
+  `StockImportItem`, `ShiftExpense`, `ExpenseProposalSpentItem`, `OtherExpense`, `MaterialTransferItem` (+ `FinishedItem`), `StockCheck` (+ `Item`/`FinishedItem`),
   `CostCheck.reportSnapshot`. Đổi schema mấy bảng đó thì phải sửa tool tương ứng; claude.ai không báo
   lỗi gì, chỉ nhận số sai. **Không đổi tên tool đã phát hành** (token lưu theo tên): `order_lines` giờ
   đọc phiếu nhập kho chứ không còn đọc đơn hàng, chỉ phần mô tả đổi. Thành tiền phiếu kiểm

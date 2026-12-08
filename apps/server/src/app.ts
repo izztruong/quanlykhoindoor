@@ -28,6 +28,7 @@ import { productsRouter } from "./modules/products/products.routes";
 import { productMenuScopeRouter, productShopsRouter } from "./modules/productShops/productShops.routes";
 import { posItemMappingsRouter } from "./modules/posItemMappings/posItemMappings.routes";
 import { bakeryOrdersRouter } from "./modules/bakeryOrders/bakeryOrders.routes";
+import { internalOrderPairsRouter, internalOrdersRouter } from "./modules/internalOrders/internalOrders.routes";
 import { bakerySalesRouter } from "./modules/bakerySales/bakerySales.routes";
 import { posSalesRouter } from "./modules/posSales/posSales.routes";
 import { productSupplierPricesRouter } from "./modules/productSupplierPrices/productSupplierPrices.routes";
@@ -36,6 +37,7 @@ import { notificationsRouter } from "./modules/notifications/notifications.route
 import { profileRouter } from "./modules/profile/profile.routes";
 import { otherExpensesRouter } from "./modules/otherExpenses/otherExpenses.routes";
 import { reorderThresholdsRouter } from "./modules/reorderThresholds/reorderThresholds.routes";
+import { invoiceProcessingRouter } from "./modules/invoiceProcessing/invoiceProcessing.routes";
 import { purchaseSummaryRouter } from "./modules/purchaseSummary/purchaseSummary.routes";
 import { rolesRouter } from "./modules/roles/roles.routes";
 import { salesOrdersRouter } from "./modules/salesOrders/salesOrders.routes";
@@ -107,6 +109,8 @@ app.use("/api/suppliers", suppliersRouter);
 
 app.use("/api/sales-orders", salesOrdersRouter);
 app.use("/api/bakery-orders", bakeryOrdersRouter);
+app.use("/api/internal-orders", internalOrdersRouter);
+app.use("/api/internal-order-pairs", internalOrderPairsRouter);
 app.use("/api/stock-checks", stockChecksRouter);
 app.use("/api/material-waste", materialWasteRouter);
 app.use("/api/shift-expenses", shiftExpensesRouter);
@@ -122,6 +126,7 @@ app.use("/api/cost-checks", costChecksRouter);
 app.use("/api/bakery-cost-checks", bakeryCostChecksRouter);
 app.use("/api/cost-check-sources", costCheckSourcesRouter);
 app.use("/api/material-transfers", materialTransfersRouter);
+app.use("/api/invoice-processings", invoiceProcessingRouter);
 // Đường cũ giữ nguyên để web không phải sửa — nhóm báo cáo Kiểm toán đã bỏ, chỉ còn Tổng hợp đặt NCC.
 app.use("/api/reports/purchase-summary", purchaseSummaryRouter);
 app.use("/api/users", usersRouter);

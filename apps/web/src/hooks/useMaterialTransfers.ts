@@ -17,6 +17,13 @@ export interface MaterialTransferCreateInput {
   transferAt?: string;
   note?: string;
   items: MaterialTransferItemInput[];
+  finishedItems?: MaterialTransferFinishedItemInput[];
+}
+
+export interface MaterialTransferFinishedItemInput {
+  finishedGoodItemId: string;
+  quantity: number;
+  note?: string;
 }
 
 export function useMaterialTransferList(filter: { from?: string; to?: string; page?: number; pageSize?: number } = {}) {

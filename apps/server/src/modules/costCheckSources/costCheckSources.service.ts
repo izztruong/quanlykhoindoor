@@ -2,7 +2,9 @@ import { prisma } from "../../config/db";
 import { assertInScope, type AuthUser } from "../../middleware/auth";
 import {
   stockImportItemsWhere,
+  transferInFinishedItemsWhere,
   transferInItemsWhere,
+  transferOutFinishedItemsWhere,
   transferOutItemsWhere,
   wasteFinishedItemsWhere,
   wasteItemsWhere,
@@ -20,8 +22,9 @@ import { RecipeHistory } from "../../utils/recipeVersions";
  *
  * Bộ lọc kỳ đi qua `utils/costCheckSources` — cùng các hàm `computeCostCheckReport` dùng. Quy đổi đơn
  * vị chép đúng luật của hàm đó: phiếu nhập `quantity × factor`, điều chuyển/huỷ
- * `wholeQuantity × factor + looseQuantity`, món đã pha bị huỷ quy về nguyên liệu bằng công thức có
- * hiệu lực LÚC HUỶ (bản riêng của quán nếu có — phải truyền quán vào `RecipeHistory.load`).
+ * `wholeQuantity × factor + looseQuantity`, món đã pha bị huỷ / được điều chuyển quy về nguyên liệu bằng
+ * công thức có hiệu lực LÚC HUỶ / LÚC CHUYỂN (bản riêng của quán nếu có — phải truyền quán vào
+ * `RecipeHistory.load`).
  */
 export async function getCostCheckSources(costCheckId: string, productId: string, user: AuthUser | undefined) {
   const costCheck = await prisma.costCheck.findUnique({
@@ -66,7 +69,15 @@ export async function getCostCheckSources(costCheckId: string, productId: string
     to: costCheck.closingStockCheck.checkedAt,
   };
 
-  const [importItems, transferInItems, transferOutItems, wasteItems, wasteFinishedItems] = await Promise.all([
+  const [
+    importItems,
+    transferInItems,
+    transferOutItems,
+    wasteItems,
+    wasteFinishedItems,
+    transferInFinishedItems,
+    transferOutFinishedItems,
+  ] = await Promise.all([
     prisma.stockImportItem.findMany({
       where: { ...stockImportItemsWhere(period), productId },
       select: {
@@ -116,12 +127,66 @@ export async function getCostCheckSources(costCheckId: string, productId: string
       },
       orderBy: { materialWaste: { wasteAt: "asc" } },
     }),
+    // Đồ thành phẩm điều chuyển — cùng lý do không lọc được theo nguyên liệu ở DB như món huỷ.
+    prisma.materialTransferFinishedItem.findMany({
+      where: transferInFinishedItemsWhere(period),
+      select: {
+        finishedGoodItemId: true,
+        quantity: true,
+        finishedGoodItem: { select: { name: true } },
+        materialTransfer: { select: { id: true, code: true, transferAt: true, fromUser: { select: { name: true } } } },
+      },
+      orderBy: { materialTransfer: { transferAt: "asc" } },
+    }),
+    prisma.materialTransferFinishedItem.findMany({
+      where: transferOutFinishedItemsWhere(period),
+      select: {
+        finishedGoodItemId: true,
+        quantity: true,
+        finishedGoodItem: { select: { name: true } },
+        materialTransfer: { select: { id: true, code: true, transferAt: true, toUser: { select: { name: true } } } },
+      },
+      orderBy: { materialTransfer: { transferAt: "asc" } },
+    }),
   ]);
 
   const recipes = await RecipeHistory.load(
-    new Set(wasteFinishedItems.map((it) => it.finishedGoodItemId)),
+    new Set([
+      ...wasteFinishedItems.map((it) => it.finishedGoodItemId),
+      ...transferInFinishedItems.map((it) => it.finishedGoodItemId),
+      ...transferOutFinishedItems.map((it) => it.finishedGoodItemId),
+    ]),
     costCheck.userId,
   );
+
+  /** Món thành phẩm điều chuyển → lượng nguyên liệu này theo công thức của quán lúc chuyển; bỏ dòng ra 0. */
+  function finishedTransferRow(
+    it: {
+      finishedGoodItemId: string;
+      quantity: unknown;
+      finishedGoodItem: { name: string };
+      materialTransfer: { id: string; code: string; transferAt: Date };
+    },
+    shopName: string,
+  ) {
+    const perUnit = recipes.quantityAt(it.finishedGoodItemId, productId, it.materialTransfer.transferAt.getTime());
+    return {
+      id: it.materialTransfer.id,
+      code: it.materialTransfer.code,
+      at: it.materialTransfer.transferAt,
+      shopName,
+      finishedGoodName: it.finishedGoodItem.name,
+      quantity: Number(it.quantity),
+      perUnit,
+      qtyInRecipeUnit: Number(it.quantity) * perUnit,
+    };
+  }
+  const transfersInFinished = transferInFinishedItems
+    .map((it) => finishedTransferRow(it, it.materialTransfer.fromUser.name))
+    .filter((it) => it.qtyInRecipeUnit !== 0);
+  const transfersOutFinished = transferOutFinishedItems
+    .map((it) => finishedTransferRow(it, it.materialTransfer.toUser.name))
+    .filter((it) => it.qtyInRecipeUnit !== 0);
 
   const imports = importItems.map((it) => ({
     id: it.stockImport.id,
@@ -208,8 +273,17 @@ export async function getCostCheckSources(costCheckId: string, productId: string
           wastedQty: snapshotRow.wastedQty,
         }
       : null,
-    received: { imports, transfersIn, total: sum(imports) + sum(transfersIn) },
-    transferOut: { items: transfersOut, total: sum(transfersOut) },
+    received: {
+      imports,
+      transfersIn,
+      transfersInFinished,
+      total: sum(imports) + sum(transfersIn) + sum(transfersInFinished),
+    },
+    transferOut: {
+      items: transfersOut,
+      finished: transfersOutFinished,
+      total: sum(transfersOut) + sum(transfersOutFinished),
+    },
     wasted: { raw: wasteRaw, finished: wasteFinished, total: sum(wasteRaw) + sum(wasteFinished) },
   };
 }

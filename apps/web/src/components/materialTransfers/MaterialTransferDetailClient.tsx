@@ -41,6 +41,7 @@ export function MaterialTransferDetailClient({ id }: { id: string }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="flex flex-col gap-4">
         <Card>
           <CardHeader>
             <CardTitle>Nguyên liệu điều chuyển</CardTitle>
@@ -85,6 +86,37 @@ export function MaterialTransferDetailClient({ id }: { id: string }) {
             </table>
           </CardBody>
         </Card>
+
+        {(transfer.finishedItems ?? []).length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Đồ thành phẩm điều chuyển</CardTitle>
+            </CardHeader>
+            <CardBody className="overflow-x-auto p-0">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="text-left text-xs font-medium uppercase text-slate-500">
+                    <th className="border border-slate-200 px-5 py-2">Đồ thành phẩm</th>
+                    <th className="border border-slate-200 px-5 py-2">Đơn vị</th>
+                    <th className="border border-slate-200 px-5 py-2">Số lượng</th>
+                    <th className="border border-slate-200 px-5 py-2">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(transfer.finishedItems ?? []).map((item) => (
+                    <tr key={item.id}>
+                      <td className="border border-slate-200 px-5 py-2">{item.finishedGoodItem.name}</td>
+                      <td className="border border-slate-200 px-5 py-2">{item.finishedGoodItem.unit?.name ?? "-"}</td>
+                      <td className="border border-slate-200 px-5 py-2">{formatNumber(item.quantity)}</td>
+                      <td className="border border-slate-200 px-5 py-2">{item.note || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardBody>
+          </Card>
+        )}
+        </div>
 
         <Card>
           <CardHeader>

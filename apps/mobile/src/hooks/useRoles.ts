@@ -17,7 +17,7 @@ export function usePermissionCatalog() {
   });
 }
 
-export type RoleOption = Pick<Role, "id" | "name" | "isSystem" | "permissions">;
+export type RoleOption = Pick<Role, "id" | "name" | "isSystem" | "isShop" | "permissions">;
 
 /** Ô chọn vai trò ở trang Tài khoản — cần USERS.VIEW hoặc ROLES.VIEW. */
 export function useRoleOptions() {

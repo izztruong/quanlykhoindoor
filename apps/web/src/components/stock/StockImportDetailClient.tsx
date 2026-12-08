@@ -25,10 +25,12 @@ export function StockImportDetailClient({ id }: { id: string }) {
 
   if (isLoading || !item) return <p className="text-slate-400">Đang tải...</p>;
 
-  // Phiếu tự sinh từ đơn bánh: server khoá sửa/xoá, số liệu chỉ đổi qua đơn bánh. Ảnh chứng từ vẫn đính được.
+  // Phiếu tự sinh từ đơn bánh / order nội bộ: server khoá sửa/xoá, số liệu chỉ đổi qua đơn. Ảnh chứng từ vẫn đính được.
   const fromBakeryOrder = item.bakeryOrder ?? null;
-  const canEdit = !fromBakeryOrder && can(currentUser, "STOCK_IMPORTS", "EDIT");
-  const canDelete = !fromBakeryOrder && can(currentUser, "STOCK_IMPORTS", "DELETE");
+  const fromInternalOrder = item.internalOrder ?? null;
+  const locked = Boolean(fromBakeryOrder || fromInternalOrder);
+  const canEdit = !locked && can(currentUser, "STOCK_IMPORTS", "EDIT");
+  const canDelete = !locked && can(currentUser, "STOCK_IMPORTS", "DELETE");
   // Đính ảnh chỉ cần quyền Thêm — người gõ phiếu phải đính được chứng từ cho phiếu mình vừa tạo.
   const canManageImages = can(currentUser, "STOCK_IMPORTS", "EDIT") || can(currentUser, "STOCK_IMPORTS", "ADD");
   const total = item.items.reduce((sum, line) => sum + Number(line.costAmount), 0);
@@ -65,6 +67,15 @@ export function StockImportDetailClient({ id }: { id: string }) {
                 {fromBakeryOrder.code}
               </Link>{" "}
               — sửa số lượng hoặc ngày nhận ở order bánh đó.
+            </p>
+          )}
+          {fromInternalOrder && (
+            <p className="text-sm text-amber-700">
+              Phiếu tự sinh từ order nội bộ{" "}
+              <Link href={`/internal-orders/${fromInternalOrder.id}`} className="font-medium text-indigo-600 hover:underline">
+                {fromInternalOrder.code}
+              </Link>{" "}
+              — sửa số lượng hoặc ngày nhận ở order nội bộ đó.
             </p>
           )}
         </div>

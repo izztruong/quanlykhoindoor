@@ -11,7 +11,7 @@ import { useUserOptions } from "@/hooks/useUsers";
 import { ApiError } from "@/lib/api-client";
 import { useCan } from "@/lib/permissions";
 import { formatDateOnly } from "@/lib/dateRange";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -107,6 +107,9 @@ export default function NewCostCheckPage() {
   }
 
   const coverage = preview.data?.coverage;
+  const internalSales = preview.data?.internal;
+  // Chỉ cần MỘT trong hai nguồn bán ra — server cũng chỉ chặn 409 khi cả POS lẫn order nội bộ đều rỗng.
+  const hasSalesData = !!preview.data && (preview.data.cellCount > 0 || (internalSales?.lineCount ?? 0) > 0);
   const previewError = preview.error instanceof ApiError ? preview.error.message : null;
 
   return (
@@ -231,9 +234,9 @@ export default function NewCostCheckPage() {
             <p className="text-sm text-slate-400">Đang tải doanh số...</p>
           ) : previewError ? (
             <p className="text-sm text-red-600">{previewError}</p>
-          ) : !preview.data || preview.data.cellCount === 0 ? (
+          ) : !hasSalesData ? (
             <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              Kỳ này <strong>chưa có dữ liệu doanh số POS nào</strong> nên không tạo được phiếu. Vào{" "}
+              Kỳ này <strong>chưa có dữ liệu doanh số POS nào</strong> (cũng không có order nội bộ bán cho quán khác) nên không tạo được phiếu. Vào{" "}
               <Link href="/admin/pos-sales" className="underline">
                 Quản trị › Doanh số POS
               </Link>{" "}
@@ -245,6 +248,14 @@ export default function NewCostCheckPage() {
             </div>
           ) : (
             <>
+              {internalSales && internalSales.lineCount > 0 && (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+                  Kỳ này quán còn bán cho quán khác qua <strong>order nội bộ</strong>: {formatNumber(internalSales.lineCount)} dòng,{" "}
+                  {formatCurrency(internalSales.amount)} (giá chưa VAT). Phần này được cộng vào doanh thu và cột &quot;Theo công
+                  thức&quot; của phiếu.
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-6 text-sm">
                 <div>
                   <p className="text-xs uppercase text-slate-500">Tổng SL đã bán</p>
@@ -308,7 +319,7 @@ export default function NewCostCheckPage() {
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       <div className="flex justify-end gap-2">
-        <Button onClick={handleSubmit} disabled={createCostCheck.isPending || !preview.data || preview.data.cellCount === 0}>
+        <Button onClick={handleSubmit} disabled={createCostCheck.isPending || !hasSalesData}>
           {createCostCheck.isPending ? "Đang lưu..." : "Lưu phiếu Check Cost"}
         </Button>
       </div>

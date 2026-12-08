@@ -11,8 +11,9 @@ type ExportFilter = Omit<BakeryOrderFilter, "page" | "pageSize">;
 
 /**
  * Xuất Excel TỔNG HỢP order bánh theo bộ lọc đang áp: mỗi dòng một bánh, mỗi cột một quán đặt, ô = tổng
- * SL ĐẶT; cột "Tổng" bên phải và hàng "Tổng" dưới cùng. Đơn đã huỷ không tính — trừ khi người dùng lọc
- * đúng trạng thái "Đã huỷ", lúc đó họ muốn xem chính những đơn ấy.
+ * SL ĐẶT; cột "Tổng" bên phải và hàng "Tổng" dưới cùng. Đơn đã huỷ không tính — trừ khi bộ lọc trạng thái
+ * có tick "Đã huỷ", lúc đó người dùng muốn xem chính những đơn ấy. Cùng luật với `summarizeBakeryOrders`
+ * bên app (lib/bakeryOrder.ts) — đổi một bên thì đổi bên kia.
  */
 export function BakeryOrderSummaryExport({ filter }: { filter: ExportFilter }) {
   const [exporting, setExporting] = useState(false);
@@ -20,8 +21,9 @@ export function BakeryOrderSummaryExport({ filter }: { filter: ExportFilter }) {
   async function handleExport() {
     setExporting(true);
     try {
+      const includeCancelled = (filter.status ?? "").split(",").includes("CANCELLED");
       const orders = (await fetchAllBakeryOrdersWithItems(filter)).filter(
-        (o) => filter.status === "CANCELLED" || o.status !== "CANCELLED",
+        (o) => includeCancelled || o.status !== "CANCELLED",
       );
       if (orders.length === 0) {
         alert("Không có order bánh nào khớp bộ lọc để xuất.");

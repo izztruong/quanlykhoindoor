@@ -36,6 +36,7 @@ export const navSections: NavSection[] = [
       { label: "Tạo đơn hàng", href: "/orders/new", permission: "ORDERS.ADD", icon: "add-circle-outline" },
       { label: "Order nhanh", href: "/orders/quick", permission: "ORDERS.ADD", icon: "flash-outline" },
       { label: "Order bánh", href: "/bakery-orders", permission: "BAKERY_ORDERS.VIEW", icon: "pizza-outline" },
+      { label: "Order nội bộ", href: "/internal-orders", permission: "INTERNAL_ORDERS.VIEW", icon: "git-compare-outline" },
     ],
   },
   {

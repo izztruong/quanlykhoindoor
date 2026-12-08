@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-04
+Cập nhật: 2026-12-07
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -47,6 +47,18 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — CHỈ ở `dev`, 2 migration, app cần OTA
+Module `internalOrders` + Quản trị › Cặp hàng order nội bộ (chỉ web). App: danh sách/đặt/chi tiết + 3 loại thông báo đẩy. Nhận hàng sinh
+phiếu nhập kho bên mua; Check Cost bên bán cộng doanh thu + định mức. **Server lên `main` trước rồi mới OTA.** Đã kiểm: typecheck 3 app, lint,
+`expo export`; migrate DB trắng + 2 DB local, drift rỗng; 48 ca curl + Check Cost hai bên + thông báo; Playwright web. App CHƯA thử trên máy.
+
+### Menu web kéo rộng / thu gọn (thanh trái) — CHỈ ở `dev`, chỉ web
+Kéo mép phải để đổi độ rộng, kéo hẹp hoặc bấm "Thu gọn" thành dải icon (rê chuột hiện menu con); nhớ theo `localStorage`. Đã thử headless.
+
+### Phiếu nhập kho: dòng "Tổng tiền (theo bộ lọc)" dưới danh sách — CHỈ ở `dev`, chỉ web
+Tổng cột "Tổng tiền vốn" của cả bộ lọc (`sumCostAmount` ở `GET /stock-imports`), không phải 20 dòng đang xem. App chưa có.
+Đã kiểm: typecheck server + web, lint; curl trên `kho_db` khớp SQL (không lọc / lọc ngày / lọc NCC / pageSize=1); chụp headless.
+
 ### Đề xuất chi: dải tổng = tổng cột "Tổng tiền" + chiết khấu bằng đơn giá âm — ĐÃ lên `main` + OTA Android/iOS, CHƯA bấm thử
 Chân bảng danh sách (web + app) thay "Tiền quỹ đã xuất" bằng tổng cột Tổng tiền theo bộ lọc (`sumTotalAmount`).
 Bảng chi thực tế nhận dòng đơn giá âm (chiết khấu), tổng phải > 0; bảng dự kiến vẫn chặn âm. **Server lên trước rồi OTA**
@@ -56,6 +68,15 @@ Bảng chi thực tế nhận dòng đơn giá âm (chiết khấu), tổng ph�
 Nút "Xuất Excel" ở trang danh sách, theo bộ lọc đã áp, chỉ phiếu Hoàn thành; mỗi dòng một hạng mục thực chi + dòng Tổng.
 Server chỉ thêm cờ `?withSpentItems=1` ở `GET /expense-proposals`. Đã kiểm: typecheck + lint, 12 ca script trên hàm dựng dòng
 và file Excel đọc lại, 11 ca curl trên `kho_db` (lọc ngày/quán chi, chỉ phiếu Hoàn thành, phạm vi SELF). Dữ liệu thử đã dọn.
+
+### Order bánh: lọc NHIỀU trạng thái (web ô tick, app chip) — CHỈ ở `dev`, CHƯA thử trên máy, CHƯA OTA
+Server nhận `status=A,B`; tổng hợp / Excel cộng đơn huỷ khi bộ lọc có "Đã huỷ". **Server lên `main` trước rồi mới OTA.**
+Đã kiểm: typecheck 3 app, lint web, `expo export`; curl + hàm cộng trên `kho_dev_copy` khớp SQL; Playwright web (tick 2 ô → 4 đơn, tải lại giữ tick).
+
+### Phiếu điều chuyển chuyển được đồ thành phẩm (chỉ nhóm Thành phẩm) — CHỈ ở `dev`, có migration, app cần OTA
+Server + web + app (form, chi tiết); Check Cost + ô xem phiếu gốc + tool MCP `list_material_transfers`. Excel chưa nhận dòng thành phẩm.
+Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng; 11 ca curl trên `kho_db`,
+Check Cost 2 quán lệch đúng 10 × 500 g, Playwright tạo/sửa phiếu trên web. Đã dọn. Chưa thử app trên máy.
 
 ### App: nút "Tổng hợp đơn" ở danh sách Order bánh — ĐÃ lên `main` + OTA Android/iOS (04/12), CHƯA thử trên máy
 Tổng SL đặt từng bánh (chia theo quán) của mọi đơn khớp bộ lọc màn danh sách; đơn huỷ không cộng trừ khi lọc "Đã huỷ". Chỉ app, không đổi server.
@@ -74,6 +95,11 @@ Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 
 
 ### Danh sách phiếu kiểm: cột Ghi chú xuống dòng — ĐÃ lên `staging` + `main`, CHƯA bấm thử
 Chỉ web. Đã kiểm: typecheck + lint web.
+
+### Invoice processing + cờ "Hộ kinh doanh" trên tài khoản quán — CHỈ ở `dev`, CHƯA bấm thử trên trình duyệt, có migration
+Trang Quản trị › Invoice processing (quyền mới `INVOICE_PROCESSING`, phải tick cho vai trò không phải admin). Chọn/bỏ NCC trên
+phiếu (bỏ = không tính ở đâu cả). Cờ HKD ở form tạo/sửa tài khoản web + app (app cần OTA). 2 migration. Đã kiểm: typecheck 3 app, lint web; migrate DB trắng + `kho_db`, drift rỗng; curl
+trên `kho_db` (tổng NCC × quán khớp SQL, PUT user thiếu trường giữ cờ, PUT phiếu lưu đúng); 3 trang web trả 200. Đã dọn.
 
 ### Chi chốt ca: admin sửa được khoản ĐÃ CHI — ĐÃ lên `staging` + `main` + OTA Android/iOS (03/12), CHƯA curl, CHƯA bấm thử
 Chỉ `isSystem`; sửa cả nội dung lẫn ảnh chứng từ, dấu đã chi giữ nguyên. Xoá vẫn khoá với mọi người. Web + mobile.
@@ -142,16 +168,16 @@ chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam 
 **30/11:** xoá hàng hoá `BANH36` Bánh gối (chưa phát sinh ở đâu, chỉ gán Tây Sơn) — Tây Sơn được gán `NVLBEP51` thay thế.
 **30/11:** xoá `NVLBANH17` Đường biên hòa — 7 dòng công thức chung BANH005–BANH011 chuyển sang `NL12` Đường kính (giữ số gam), Tiệm bánh được gán NL12.
 **02/12:** giá dòng phiếu nhập kho (prod) đặt theo giá nhập NCC — 952 dòng (đa số đang giá tạm 1.000/0), thêm 21 giá NCC người dùng điền. Không đụng: NCC Hoa quả VT (giá thật theo ngày), phiếu đơn bánh, 184 phiếu không NCC (8 dòng trong đó còn giá tạm).
-
-### Giá VAT riêng cho Vũ Ngọc Phan và Xuân La từ 01/11/2026 — ĐÃ nạp vào DB production, CHƯA bấm thử
-77 món TRA/THANH_PHAM mã `M`/`TP`+số: giá bán riêng = giá chung × 1,08 làm tròn đồng (vẫn giữ).
-**20/11: đã xoá hết 78 hàng hoá mã đuôi `VAT` trên prod** — công thức riêng (703 dòng), phiếu kiểm `KT261117909720035`
-(41 dòng) và đơn `DH261116905310028` (8 dòng) chuyển sang mã thường cùng tên; 78 mã thường đặt VAT 8%; mã thường được
 **03/12:** VAT 8% cho mọi dòng phiếu nhập có NCC trừ Hoa quả 4M / Hoa quả VT / Tiệm bánh (28 dòng Bảo Vân + Tuấn Hải đang trống). Phiếu không NCC giữ nguyên.
 **03/12:** VAT danh mục 8% cho 15 hàng nhóm Cốc thủy tinh (CPK12–CPK26).
 **04/12:** xoá toàn bộ doanh số POS từ 01/11 trở đi của 4 quán (22.315 dòng, tới 03/12) để nhập lại; trước 01/11 giữ nguyên.
 **08/12:** doanh số POS Mĩ Đình tháng 11: chuyển 197 dòng (407 cái) từ BANH009 sang M059 Tiramisu truyền thống.
 **08/12:** công thức M002 / M006 / TP0004: NL25 Cozy Đào → VT07 Peso ở version đang áp dụng (9 dòng: chung + Xuân La + VNP), giữ số tép; version 2000 của M002/M006 vẫn NL25.
+
+### Giá VAT riêng cho Vũ Ngọc Phan và Xuân La từ 01/11/2026 — ĐÃ nạp vào DB production, CHƯA bấm thử
+77 món TRA/THANH_PHAM mã `M`/`TP`+số: giá bán riêng = giá chung × 1,08 làm tròn đồng (vẫn giữ).
+**20/11: đã xoá hết 78 hàng hoá mã đuôi `VAT` trên prod** — công thức riêng (703 dòng), phiếu kiểm `KT261117909720035`
+(41 dòng) và đơn `DH261116905310028` (8 dòng) chuyển sang mã thường cùng tên; 78 mã thường đặt VAT 8%; mã thường được
 gán thêm đúng quán mà bản VAT từng gán (VNP/Xuân La); `NL25` bật lại "Đang dùng" và giờ chỉ gán VNP + Xuân La.
 Giá vốn có VAT của 2 quán nay đi qua nút "Dùng VAT" ở Check Cost. Bản sao lưu trước khi xoá chỉ nằm ở scratchpad máy dev.
 

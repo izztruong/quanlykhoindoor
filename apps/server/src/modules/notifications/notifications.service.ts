@@ -17,7 +17,7 @@ export interface NotificationViewer {
 }
 
 interface CatalogEntry {
-  group: "Đơn hàng" | "Order bánh" | "Đề xuất chi";
+  group: "Đơn hàng" | "Order bánh" | "Order nội bộ" | "Đề xuất chi";
   label: string;
   description: string;
   /** Người này có khả năng nhận loại thông báo này không — màn cài đặt chỉ hiện những loại trả true. */
@@ -85,6 +85,24 @@ export const NOTIFICATION_CATALOG: Record<NotificationType, CatalogEntry> = {
     label: "Order bánh đã nhận hoặc bị huỷ",
     description: "Khi quán đã nhận hàng, hoặc huỷ order bánh đặt với tiệm bánh của bạn",
     appliesTo: ({ user }) => can(user, "BAKERY_ORDERS", "CONFIRM"),
+  },
+  INTERNAL_ORDER_CREATED: {
+    group: "Order nội bộ",
+    label: "Order nội bộ mới",
+    description: "Khi quán khác đặt order nội bộ với quán bạn",
+    appliesTo: ({ user }) => can(user, "INTERNAL_ORDERS", "CONFIRM"),
+  },
+  INTERNAL_ORDER_RESPONDED: {
+    group: "Order nội bộ",
+    label: "Order nội bộ được xác nhận hoặc bị từ chối",
+    description: "Khi quán bán xác nhận hoặc từ chối order nội bộ của quán bạn",
+    appliesTo: ({ user }) => can(user, "INTERNAL_ORDERS", "ADD"),
+  },
+  INTERNAL_ORDER_FINISHED: {
+    group: "Order nội bộ",
+    label: "Order nội bộ đã nhận hoặc bị huỷ",
+    description: "Khi quán mua đã nhận hàng, hoặc huỷ order nội bộ đặt với quán bạn",
+    appliesTo: ({ user }) => can(user, "INTERNAL_ORDERS", "CONFIRM"),
   },
   EXPENSE_PROPOSAL_CREATED: {
     group: "Đề xuất chi",
@@ -361,6 +379,80 @@ export const bakeryOrderNotifications = {
       title: "Order bánh đã bị huỷ",
       body: `${order.shopUser.name} đã huỷ order ${order.code}.`,
       href: bakeryOrderHref(order),
+    });
+  },
+};
+
+/**
+ * Order nội bộ cũng có HAI phía: quán mua (`buyerUserId`) và quán bán (`sellerUserId`). Mỗi bước báo cho
+ * phía CÒN LẠI; không báo `createdById` vì admin đặt hộ là chuyện thường — y như Order bánh.
+ */
+interface InternalOrderRef {
+  id: string;
+  code: string;
+  buyerUserId: string;
+  sellerUserId: string;
+  buyerUser: { name: string };
+  sellerUser: { name: string };
+  deliveryOn: Date;
+}
+
+const internalOrderHref = (order: InternalOrderRef) => `/internal-orders/${order.id}`;
+
+export const internalOrderNotifications = {
+  created(order: InternalOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "INTERNAL_ORDER_CREATED",
+      recipientIds: [order.sellerUserId],
+      actorId: actor.id,
+      title: "Order nội bộ mới",
+      body: `${order.buyerUser.name} đặt order ${order.code}, giao ngày ${formatDeliveryOn(order.deliveryOn)}.`,
+      href: internalOrderHref(order),
+    });
+  },
+
+  confirmed(order: InternalOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "INTERNAL_ORDER_RESPONDED",
+      recipientIds: [order.buyerUserId],
+      actorId: actor.id,
+      title: "Order nội bộ đã được xác nhận",
+      body: `${order.sellerUser.name} đã xác nhận order ${order.code}. Nhận hàng xong nhớ xác nhận SL nhận.`,
+      href: internalOrderHref(order),
+    });
+  },
+
+  rejected(order: InternalOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "INTERNAL_ORDER_RESPONDED",
+      recipientIds: [order.buyerUserId],
+      actorId: actor.id,
+      title: "Order nội bộ bị từ chối",
+      body: `${order.sellerUser.name} đã từ chối order ${order.code}.`,
+      href: internalOrderHref(order),
+    });
+  },
+
+  received(order: InternalOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "INTERNAL_ORDER_FINISHED",
+      recipientIds: [order.sellerUserId],
+      actorId: actor.id,
+      title: "Quán đã nhận order nội bộ",
+      body: `${order.buyerUser.name} đã nhận order ${order.code}.`,
+      href: internalOrderHref(order),
+    });
+  },
+
+  /** Chỉ huỷ được khi quán bán chưa xác nhận. */
+  cancelled(order: InternalOrderRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "INTERNAL_ORDER_FINISHED",
+      recipientIds: [order.sellerUserId],
+      actorId: actor.id,
+      title: "Order nội bộ đã bị huỷ",
+      body: `${order.buyerUser.name} đã huỷ order ${order.code}.`,
+      href: internalOrderHref(order),
     });
   },
 };

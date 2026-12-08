@@ -26,6 +26,9 @@ const TYPE_ICON: Record<NotificationType, IoniconName> = {
   BAKERY_ORDER_RESPONDED: "checkmark-circle",
   BAKERY_ORDER_DELIVERY: "bicycle",
   BAKERY_ORDER_FINISHED: "bag-check",
+  INTERNAL_ORDER_CREATED: "git-compare",
+  INTERNAL_ORDER_RESPONDED: "checkmark-circle",
+  INTERNAL_ORDER_FINISHED: "bag-check",
 };
 
 export default function NotificationsScreen() {

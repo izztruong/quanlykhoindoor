@@ -69,6 +69,13 @@ const bakeryOrderStatusLabel: Record<string, string> = {
   CANCELLED: "Đã huỷ",
 };
 
+const internalOrderStatusLabel: Record<string, string> = {
+  ORDERED: "Chờ quán bán xác nhận",
+  CONFIRMED: "Chờ quán mua nhận",
+  COMPLETED: "Hoàn thành",
+  CANCELLED: "Đã huỷ",
+};
+
 const productTypeLabel: Record<string, string> = {
   NVL: "Nguyên vật liệu",
   NVL_TIEU_HAO: "Nguyên vật liệu tiêu hao",
@@ -97,6 +104,7 @@ export const labels = {
   stockImportType: (v: string) => stockImportTypeLabel[v] ?? v,
   salesOrderStatus: (v: string) => salesOrderStatusLabel[v] ?? v,
   bakeryOrderStatus: (v: string) => bakeryOrderStatusLabel[v] ?? v,
+  internalOrderStatus: (v: string) => internalOrderStatusLabel[v] ?? v,
   productType: (v: string) => productTypeLabel[v] ?? v,
   finishedGoodCategory: (v: string) => finishedGoodCategoryLabel[v] ?? v,
   shiftExpenseType: (v: string) => shiftExpenseTypeLabel[v] ?? v,
@@ -106,6 +114,7 @@ export const labels = {
 export const PRODUCT_TYPE_OPTIONS = Object.entries(productTypeLabel).map(([value, label]) => ({ value, label }));
 export const FINISHED_GOOD_CATEGORY_OPTIONS = Object.entries(finishedGoodCategoryLabel).map(([value, label]) => ({ value, label }));
 export const BAKERY_ORDER_STATUS_OPTIONS = Object.entries(bakeryOrderStatusLabel).map(([value, label]) => ({ value, label }));
+export const INTERNAL_ORDER_STATUS_OPTIONS = Object.entries(internalOrderStatusLabel).map(([value, label]) => ({ value, label }));
 export const SHIFT_EXPENSE_TYPE_OPTIONS = Object.entries(shiftExpenseTypeLabel).map(([value, label]) => ({ value, label }));
 
 /**

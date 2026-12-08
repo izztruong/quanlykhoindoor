@@ -36,7 +36,7 @@ export const ACTION_LABELS: Record<PermissionAction, string> = {
   COMPLETE: "Hoàn thành",
   PAY: "Đánh dấu đã chi",
   DEDUCT: "Chọn dòng trừ Check Cost",
-  CONFIRM: "Xác nhận / từ chối (tiệm bánh)",
+  CONFIRM: "Xác nhận / từ chối (bên bán)",
   PICKUP: "Xác nhận lấy hàng (vận chuyển)",
   RECEIVE: "Xác nhận nhận hàng",
   CANCEL: "Huỷ đơn",
@@ -81,6 +81,16 @@ export const PERMISSION_RESOURCES = [
     group: "Order",
     actions: ["VIEW", "ADD", "CONFIRM", "PICKUP", "RECEIVE", "CANCEL", "EDIT"],
   },
+  // Order nội bộ: quán đặt đồ thành phẩm của quán khác (vd sốt của bếp nóng). ADD = quán mua đặt ·
+  // CONFIRM = quán bán xác nhận/từ chối (chốt giá) · RECEIVE = quán mua nhận (tự sinh phiếu nhập kho) ·
+  // CANCEL = huỷ đơn chưa xác nhận · EDIT = sửa SL/giờ nhận của đơn ĐÃ HOÀN THÀNH (mặc định chỉ admin).
+  // Không có bước vận chuyển nên không có PICKUP.
+  {
+    resource: "INTERNAL_ORDERS",
+    label: "Order nội bộ",
+    group: "Order",
+    actions: ["VIEW", "ADD", "CONFIRM", "RECEIVE", "CANCEL", "EDIT"],
+  },
 
   // Đường ghi chính thức cho "hàng về quán" và là nguồn cột "Nhận trong kỳ" của Check Cost, nên
   // cần đủ EDIT/DELETE: gõ sai mà không sửa được thì phải gõ phiếu bù trừ số âm, rối hơn nhiều.
@@ -109,9 +119,13 @@ export const PERMISSION_RESOURCES = [
   // mcpTokens.routes) vì token đọc được mọi quán.
   { resource: "MCP_TOKENS", label: "Token MCP (Claude đọc dữ liệu)", group: "Quản trị", actions: CRUD },
   { resource: "REORDER_THRESHOLDS", label: "Định lượng Order nhanh", group: "Quản trị", actions: ["VIEW", "EDIT"] },
+  // Cặp đồ thành phẩm bên bán ↔ hàng hoá bên mua của Order nội bộ. EDIT = thêm/xoá cặp.
+  { resource: "INTERNAL_ORDER_PAIRS", label: "Cặp hàng order nội bộ", group: "Quản trị", actions: ["VIEW", "EDIT"] },
   { resource: "SUPPLIER_PRICES", label: "Giá theo Nhà cung cấp", group: "Quản trị", actions: ["VIEW", "EDIT"] },
   { resource: "PURCHASE_SUMMARY", label: "Tổng hợp đặt NCC", group: "Quản trị", actions: ["VIEW"] },
   { resource: "DEADLINES", label: "Hạn order & kiểm kê", group: "Quản trị", actions: ["VIEW", "EDIT"] },
+  // Đối chiếu hoá đơn theo kỳ: tiền hàng NCC (từ phiếu nhập kho), HĐ KH các quán hộ kinh doanh đã xuất.
+  { resource: "INVOICE_PROCESSING", label: "Invoice processing", group: "Quản trị", actions: CRUD },
 
   // ADD = nhập doanh số (nhập lại cùng ngày/ca là GHI ĐÈ, nên không cần EDIT riêng) ·
   // DELETE = xoá dữ liệu một ngày khi nhập sai nguồn.

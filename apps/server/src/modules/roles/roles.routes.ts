@@ -32,7 +32,7 @@ rolesRouter.get("/catalog", (_req, res) => {
 // Kèm permissions để giao diện khoá sẵn những vai trò rộng hơn người đang thao tác.
 rolesRouter.get("/options", requireAnyPermission("USERS.VIEW", "ROLES.VIEW"), async (_req, res) => {
   const items = await prisma.role.findMany({
-    select: { id: true, name: true, isSystem: true, permissions: true },
+    select: { id: true, name: true, isSystem: true, isShop: true, permissions: true },
     orderBy: [{ isSystem: "desc" }, { createdAt: "asc" }],
   });
   res.json({ items });

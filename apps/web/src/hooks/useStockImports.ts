@@ -32,12 +32,15 @@ export interface StockImportInput {
 /** Mọi đường ghi đều trả về danh sách phiếu Check Cost cần tạo lại. */
 type WithAffected<T> = T & { affectedCostChecks: AffectedCostCheck[] };
 
+/** Danh sách kèm tổng cột "Tổng tiền vốn" của CẢ bộ lọc (server cộng), không phải của trang đang xem. */
+export type StockImportListResult = PagedResult<StockImport> & { sumCostAmount?: number };
+
 export function useStockImports(
   filter: { warehouseId?: string; supplierId?: string; type?: string; from?: string; to?: string; page?: number; pageSize?: number } = {},
 ) {
   return useQuery({
     queryKey: [KEY, filter],
-    queryFn: () => api.get<PagedResult<StockImport>>("/stock-imports", { ...filter, pageSize: filter.pageSize ?? 20 }),
+    queryFn: () => api.get<StockImportListResult>("/stock-imports", { ...filter, pageSize: filter.pageSize ?? 20 }),
   });
 }
 

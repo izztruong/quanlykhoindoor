@@ -55,7 +55,12 @@ bakeryOrdersRouter.get("/", requirePermission("BAKERY_ORDERS", "VIEW"), async (r
   const where = {
     AND: [
       bakeryOrderScopeWhere(req.user),
-      { status: query.status, shopUserId: query.shopUserId, supplierId: query.supplierId, createdAt },
+      {
+        status: query.status.length > 0 ? { in: query.status } : undefined,
+        shopUserId: query.shopUserId,
+        supplierId: query.supplierId,
+        createdAt,
+      },
     ],
   };
 

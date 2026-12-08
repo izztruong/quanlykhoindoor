@@ -5,6 +5,8 @@ export interface ManagedUser {
   id: string;
   email: string;
   name: string;
+  /** Quán là hộ kinh doanh (trang Invoice processing trên web). Server cũ chưa trả trường này. */
+  isHouseholdBusiness?: boolean;
   createdAt: string;
   role: { id: string; name: string; isSystem: boolean };
 }
@@ -20,6 +22,7 @@ export interface CreateUserInput {
   password: string;
   name: string;
   roleId: string;
+  isHouseholdBusiness?: boolean;
 }
 
 export interface UpdateUserInput {
@@ -27,6 +30,8 @@ export interface UpdateUserInput {
   roleId: string;
   /** Bỏ trống = giữ mật khẩu cũ. */
   password?: string;
+  /** Bỏ trống = server giữ nguyên cờ cũ. */
+  isHouseholdBusiness?: boolean;
 }
 
 /** Danh sách tài khoản đầy đủ cho trang quản trị — cần USERS.VIEW. */

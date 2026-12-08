@@ -7,7 +7,9 @@ export const listMaterialTransfers = defineTool({
   description:
     "Phiếu điều chuyển nguyên liệu giữa hai quán, theo ngày điều chuyển (giờ VN). shopId lọc phiếu mà quán đó là bên gửi HOẶC bên nhận. " +
     "Mỗi dòng: wholeQuantity theo đơn vị chính (unit), looseQuantity là SL lẻ theo đơn vị công thức (looseUnit, vd gam) đã trừ vỏ; " +
-    "costPrice là giá vốn theo đơn vị chính, có thể trống.",
+    "costPrice là giá vốn theo đơn vị chính, có thể trống. " +
+    "finishedItems = đồ thành phẩm pha sẵn được điều chuyển (quantity theo đơn vị của món); Check Cost quy chúng về " +
+    "nguyên liệu bằng công thức của từng quán.",
   input: { ...dateRangeInput, shopId: shopIdParam },
   run: async ({ from, to, shopId }) => {
     const transfers = await prisma.materialTransfer.findMany({
@@ -24,6 +26,9 @@ export const listMaterialTransfers = defineTool({
             product: { select: { code: true, name: true, unit: { select: { name: true } }, recipeUnit: { select: { name: true } } } },
             supplier: { select: { name: true } },
           },
+        },
+        finishedItems: {
+          include: { finishedGoodItem: { select: { code: true, name: true, unit: { select: { name: true } } } } },
         },
       },
     });
@@ -43,6 +48,13 @@ export const listMaterialTransfers = defineTool({
           looseQuantity: num(it.looseQuantity),
           supplier: it.supplier?.name ?? null,
           costPrice: num(it.costPrice),
+          note: it.note,
+        })),
+        finishedItems: t.finishedItems.map((it) => ({
+          code: it.finishedGoodItem.code,
+          name: it.finishedGoodItem.name,
+          unit: it.finishedGoodItem.unit.name,
+          quantity: num(it.quantity),
           note: it.note,
         })),
       })),

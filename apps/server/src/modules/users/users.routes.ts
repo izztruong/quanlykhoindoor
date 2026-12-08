@@ -14,6 +14,7 @@ const userSelect = {
   id: true,
   email: true,
   name: true,
+  isHouseholdBusiness: true,
   createdAt: true,
   role: { select: { id: true, name: true, isSystem: true } },
 };
@@ -100,7 +101,13 @@ usersRouter.post("/", requirePermission("USERS"), async (req, res) => {
   await assertAssignableRole(data.roleId, req.user!);
   const passwordHash = await bcrypt.hash(data.password, 10);
   const user = await prisma.user.create({
-    data: { email: data.email, passwordHash, name: data.name, roleId: data.roleId },
+    data: {
+      email: data.email,
+      passwordHash,
+      name: data.name,
+      roleId: data.roleId,
+      isHouseholdBusiness: data.isHouseholdBusiness ?? false,
+    },
     select: userSelect,
   });
   res.status(201).json(user);
@@ -131,7 +138,7 @@ usersRouter.put("/:id", requirePermission("USERS"), async (req, res) => {
 
   const user = await prisma.user.update({
     where: { id },
-    data: { name: data.name, roleId: data.roleId, ...passwordData },
+    data: { name: data.name, roleId: data.roleId, isHouseholdBusiness: data.isHouseholdBusiness, ...passwordData },
     select: userSelect,
   });
   res.json(user);

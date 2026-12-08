@@ -24,6 +24,7 @@ type WithAffected = BakeryOrder & { affectedCostChecks: AffectedCostCheck[] };
 
 /** Bộ lọc của màn danh sách — đúng các tham số đang truyền cho useInfiniteList. */
 export interface BakeryOrderSummaryFilter {
+  /** Một hoặc nhiều trạng thái phân cách dấu phẩy: "ORDERED,CONFIRMED". */
   status?: string;
   shopUserId?: string;
   from?: string;

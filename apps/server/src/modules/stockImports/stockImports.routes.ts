@@ -26,8 +26,9 @@ const detailInclude = {
   items: { include: { product: { include: { unit: true, productGroup: true } } } },
   // Chỉ đếm ảnh, không ký URL — URL chỉ ký ở GET /:id/images khi người dùng mở ảnh.
   _count: { select: { images: true } },
-  // Có giá trị = phiếu tự sinh từ đơn bánh, bị khoá sửa/xoá ở đây (xem assertNotFromBakeryOrder).
+  // Có giá trị = phiếu tự sinh từ đơn bánh / order nội bộ, bị khoá sửa/xoá ở đây (xem assertNotFromBakeryOrder).
   bakeryOrder: { select: { id: true, code: true } },
+  internalOrder: { select: { id: true, code: true } },
 };
 
 /** Phẳng hoá `_count.images` thành `imageCount` để payload không lộ hình dạng truy vấn Prisma. */
@@ -60,13 +61,23 @@ async function findScopedImport(id: string, user: AuthUser | undefined) {
 }
 
 /**
- * Phiếu tự sinh khi quán nhận đơn bánh chỉ sửa được qua chính đơn bánh đó (admin sửa SL nhận/ngày
- * nhận). Cho sửa ở đây là số trên phiếu và số trên đơn lệch nhau mà không bên nào biết. Đính ảnh
- * chứng từ thì vẫn cho — ảnh không đổi số liệu.
+ * Phiếu tự sinh khi quán nhận đơn bánh / order nội bộ chỉ sửa được qua chính đơn đó (admin sửa SL
+ * nhận/ngày nhận). Cho sửa ở đây là số trên phiếu và số trên đơn lệch nhau mà không bên nào biết — với
+ * order nội bộ còn lệch cả Check Cost bên bán, vốn đọc doanh thu từ đơn chứ không từ phiếu này. Đính
+ * ảnh chứng từ thì vẫn cho — ảnh không đổi số liệu.
  */
-function assertNotFromBakeryOrder(item: { bakeryOrder: { code: string } | null }) {
+function assertNotFromBakeryOrder(item: {
+  bakeryOrder: { code: string } | null;
+  internalOrder: { code: string } | null;
+}) {
   if (item.bakeryOrder) {
     throw new HttpError(409, `Phiếu này tự sinh từ order bánh ${item.bakeryOrder.code} — sửa số lượng hoặc ngày nhận ở order bánh đó`);
+  }
+  if (item.internalOrder) {
+    throw new HttpError(
+      409,
+      `Phiếu này tự sinh từ order nội bộ ${item.internalOrder.code} — sửa số lượng hoặc ngày nhận ở order nội bộ đó`,
+    );
   }
 }
 
@@ -93,7 +104,7 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     transactionAt: from || to ? { gte: from, lte: to } : undefined,
   };
 
-  const [rows, total] = await Promise.all([
+  const [rows, total, sum] = await Promise.all([
     prisma.stockImport.findMany({
       where,
       orderBy: { transactionAt: "desc" },
@@ -102,9 +113,12 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
       include: detailInclude,
     }),
     prisma.stockImport.count({ where }),
+    // Dòng "Tổng tiền" dưới bảng cộng cột "Tổng tiền vốn" của CẢ bộ lọc, không phải của trang đang xem —
+    // cùng `where` (kể cả phạm vi chủ kho) nên không lộ số của kho quán khác.
+    prisma.stockImportItem.aggregate({ where: { stockImport: where }, _sum: { costAmount: true } }),
   ]);
 
-  res.json({ items: rows.map(toApiRow), total, page, pageSize });
+  res.json({ items: rows.map(toApiRow), total, page, pageSize, sumCostAmount: Number(sum._sum.costAmount ?? 0) });
 });
 
 stockImportsRouter.get("/:id", requirePermission("STOCK_IMPORTS"), async (req, res) => {

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
-import type { AffectedCostCheck, BakeryOrder, BakeryOrderStatus, PagedResult } from "@/types";
+import type { AffectedCostCheck, BakeryOrder, PagedResult } from "@/types";
 
 export interface BakeryOrderFilter {
-  status?: BakeryOrderStatus | "";
+  /** Một hoặc nhiều trạng thái phân cách dấu phẩy: "ORDERED,CONFIRMED". Rỗng = mọi trạng thái. */
+  status?: string;
   shopUserId?: string;
   supplierId?: string;
   from?: string;
