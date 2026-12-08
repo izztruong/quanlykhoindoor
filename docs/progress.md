@@ -150,6 +150,7 @@ chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam 
 **03/12:** VAT 8% cho mọi dòng phiếu nhập có NCC trừ Hoa quả 4M / Hoa quả VT / Tiệm bánh (28 dòng Bảo Vân + Tuấn Hải đang trống). Phiếu không NCC giữ nguyên.
 **03/12:** VAT danh mục 8% cho 15 hàng nhóm Cốc thủy tinh (CPK12–CPK26).
 **04/12:** xoá toàn bộ doanh số POS từ 01/11 trở đi của 4 quán (22.315 dòng, tới 03/12) để nhập lại; trước 01/11 giữ nguyên.
+**08/12:** doanh số POS Mĩ Đình tháng 11: chuyển 197 dòng (407 cái) từ BANH009 sang M059 Tiramisu truyền thống.
 gán thêm đúng quán mà bản VAT từng gán (VNP/Xuân La); `NL25` bật lại "Đang dùng" và giờ chỉ gán VNP + Xuân La.
 Giá vốn có VAT của 2 quán nay đi qua nút "Dùng VAT" ở Check Cost. Bản sao lưu trước khi xoá chỉ nằm ở scratchpad máy dev.
 
