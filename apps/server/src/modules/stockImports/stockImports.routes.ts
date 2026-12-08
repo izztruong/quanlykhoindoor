@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { prisma } from "../../config/db";
+import type { Prisma } from "../../generated/prisma/client";
 import { requirePermission, type AuthUser } from "../../middleware/auth";
 import { generateCode } from "../../utils/codeGenerator";
 import { findCostChecksUsingPeriodRecords, type AffectedCostCheck } from "../../utils/costCheckImpact";
@@ -91,6 +92,28 @@ async function affectedCostChecks(shopUserId: string | null, ...moments: (Date |
   return findCostChecksUsingPeriodRecords(moments.filter((at): at is Date => Boolean(at)).map((at) => ({ shopUserId, at })));
 }
 
+/**
+ * Dòng "Tổng tiền xuất" dưới danh sách: Σ SL × giá vốn HIỆN TẠI của hàng hoá (`Product.costPrice`) trên
+ * CẢ bộ lọc. Giá xuất cố ý đọc danh mục lúc xem, không chốt vào phiếu — đổi giá vốn thì số này đổi theo.
+ * Cộng SL theo hàng trước rồi mới nhân giá, nên số nhóm chỉ bằng số hàng hoá, không phải số dòng phiếu.
+ * Nhận đúng `where` của danh sách (kể cả phạm vi chủ kho) để không lệch bộ lọc và không lộ kho khác.
+ */
+async function sumExportAmount(where: Prisma.StockImportWhereInput): Promise<number> {
+  const groups = await prisma.stockImportItem.groupBy({
+    by: ["productId"],
+    where: { stockImport: where },
+    _sum: { quantity: true },
+  });
+  if (groups.length === 0) return 0;
+  const products = await prisma.product.findMany({
+    where: { id: { in: groups.map((g) => g.productId) } },
+    select: { id: true, costPrice: true },
+  });
+  const price = new Map(products.map((p) => [p.id, Number(p.costPrice)]));
+  const total = groups.reduce((sum, g) => sum + Number(g._sum.quantity ?? 0) * (price.get(g.productId) ?? 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
 stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res) => {
   const { warehouseId, supplierId, type } = req.query as Record<string, string>;
   const { from, to } = parseDateRange(req);
@@ -104,7 +127,7 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     transactionAt: from || to ? { gte: from, lte: to } : undefined,
   };
 
-  const [rows, total, sum] = await Promise.all([
+  const [rows, total, sum, exportAmount] = await Promise.all([
     prisma.stockImport.findMany({
       where,
       orderBy: { transactionAt: "desc" },
@@ -116,9 +139,17 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     // Dòng "Tổng tiền" dưới bảng cộng cột "Tổng tiền vốn" của CẢ bộ lọc, không phải của trang đang xem —
     // cùng `where` (kể cả phạm vi chủ kho) nên không lộ số của kho quán khác.
     prisma.stockImportItem.aggregate({ where: { stockImport: where }, _sum: { costAmount: true } }),
+    sumExportAmount(where),
   ]);
 
-  res.json({ items: rows.map(toApiRow), total, page, pageSize, sumCostAmount: Number(sum._sum.costAmount ?? 0) });
+  res.json({
+    items: rows.map(toApiRow),
+    total,
+    page,
+    pageSize,
+    sumCostAmount: Number(sum._sum.costAmount ?? 0),
+    sumExportAmount: exportAmount,
+  });
 });
 
 stockImportsRouter.get("/:id", requirePermission("STOCK_IMPORTS"), async (req, res) => {

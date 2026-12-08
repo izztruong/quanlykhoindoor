@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { formatCurrency, formatDateTime, formatNumber, labels } from "@/lib/format";
+import { exportAmount, exportPrice, totalExportAmount } from "@/lib/stockImportExport";
 import { formatVatPercent, withVat } from "@/lib/vat";
 import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -36,6 +37,8 @@ export function StockImportDetailClient({ id }: { id: string }) {
   const total = item.items.reduce((sum, line) => sum + Number(line.costAmount), 0);
   // VAT% chốt trên từng dòng lúc lập phiếu — không đọc VAT hiện hành của danh mục.
   const totalVat = item.items.reduce((sum, line) => sum + withVat(line.costAmount, line.vatPercent), 0);
+  // Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt vào phiếu) — xem lib/stockImportExport.ts.
+  const totalExport = totalExportAmount(item.items);
 
   function handleDelete() {
     if (!window.confirm(`Xoá phiếu nhập ${item!.code}? Số liệu Check Cost của kỳ liên quan sẽ phải tạo lại.`)) return;
@@ -133,6 +136,10 @@ export function StockImportDetailClient({ id }: { id: string }) {
             <div className="text-slate-400">Tổng tiền có VAT</div>
             <div className="font-semibold text-slate-800">{formatCurrency(totalVat)}</div>
           </div>
+          <div>
+            <div className="text-slate-400" title="Theo giá vốn hiện tại của hàng hoá trong danh mục">Tổng tiền xuất</div>
+            <div className="font-semibold text-slate-800">{formatCurrency(totalExport)}</div>
+          </div>
           {item.note && (
             <div className="md:col-span-3">
               <div className="text-slate-400">Ghi chú</div>
@@ -158,6 +165,10 @@ export function StockImportDetailClient({ id }: { id: string }) {
                 <th className="border border-slate-200 px-4 py-2 text-right">Giá VAT</th>
                 <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền</th>
                 <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền VAT</th>
+                <th className="border border-slate-200 px-4 py-2 text-right" title="Giá vốn hiện tại của hàng hoá trong danh mục">
+                  Giá xuất
+                </th>
+                <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền xuất</th>
                 <th className="border border-slate-200 px-4 py-2 text-left">Ghi chú</th>
               </tr>
             </thead>
@@ -172,6 +183,8 @@ export function StockImportDetailClient({ id }: { id: string }) {
                   <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(withVat(line.costPrice, line.vatPercent))}</td>
                   <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(line.costAmount)}</td>
                   <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(withVat(line.costAmount, line.vatPercent))}</td>
+                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(exportPrice(line))}</td>
+                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(exportAmount(line))}</td>
                   <td className="border border-slate-200 px-4 py-2 text-slate-600">{line.note || "-"}</td>
                 </tr>
               ))}

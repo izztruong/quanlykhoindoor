@@ -33,7 +33,7 @@ export interface StockImportInput {
 type WithAffected<T> = T & { affectedCostChecks: AffectedCostCheck[] };
 
 /** Danh sách kèm tổng cột "Tổng tiền vốn" của CẢ bộ lọc (server cộng), không phải của trang đang xem. */
-export type StockImportListResult = PagedResult<StockImport> & { sumCostAmount?: number };
+export type StockImportListResult = PagedResult<StockImport> & { sumCostAmount?: number; sumExportAmount?: number };
 
 export function useStockImports(
   filter: { warehouseId?: string; supplierId?: string; type?: string; from?: string; to?: string; page?: number; pageSize?: number } = {},

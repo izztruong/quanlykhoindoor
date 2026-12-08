@@ -47,6 +47,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Phiếu nhập kho: cột "Giá xuất" / "Tổng tiền xuất" + dòng tổng theo bộ lọc — CHỈ ở `dev`, chỉ web
+Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt). Server thêm `sumExportAmount` ở `GET /stock-imports`.
+Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp tổng cộng tay (lọc ngày); chụp headless.
+
 ### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — CHỈ ở `dev`, 2 migration, app cần OTA
 Module `internalOrders` + Quản trị › Cặp hàng order nội bộ (chỉ web). App: danh sách/đặt/chi tiết + 3 loại thông báo đẩy. Nhận hàng sinh
 phiếu nhập kho bên mua; Check Cost bên bán cộng doanh thu + định mức. **Server lên `main` trước rồi mới OTA.** Đã kiểm: typecheck 3 app, lint,
