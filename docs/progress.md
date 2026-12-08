@@ -47,19 +47,19 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Phiếu nhập kho: cột "Giá xuất" / "Tổng tiền xuất" + dòng tổng theo bộ lọc — CHỈ ở `dev`, chỉ web
+### Phiếu nhập kho: cột "Giá xuất" / "Tổng tiền xuất" + dòng tổng theo bộ lọc — ĐÃ lên `main` (08/12), chỉ web
 Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt). Server thêm `sumExportAmount` ở `GET /stock-imports`.
 Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp tổng cộng tay (lọc ngày); chụp headless.
 
-### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — CHỈ ở `dev`, 2 migration, app cần OTA
+### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, CHƯA OTA
 Module `internalOrders` + Quản trị › Cặp hàng order nội bộ (chỉ web). App: danh sách/đặt/chi tiết + 3 loại thông báo đẩy. Nhận hàng sinh
 phiếu nhập kho bên mua; Check Cost bên bán cộng doanh thu + định mức. **Server lên `main` trước rồi mới OTA.** Đã kiểm: typecheck 3 app, lint,
 `expo export`; migrate DB trắng + 2 DB local, drift rỗng; 48 ca curl + Check Cost hai bên + thông báo; Playwright web. App CHƯA thử trên máy.
 
-### Menu web kéo rộng / thu gọn (thanh trái) — CHỈ ở `dev`, chỉ web
+### Menu web kéo rộng / thu gọn (thanh trái) — ĐÃ lên `main` (08/12), chỉ web
 Kéo mép phải để đổi độ rộng, kéo hẹp hoặc bấm "Thu gọn" thành dải icon (rê chuột hiện menu con); nhớ theo `localStorage`. Đã thử headless.
 
-### Phiếu nhập kho: dòng "Tổng tiền (theo bộ lọc)" dưới danh sách — CHỈ ở `dev`, chỉ web
+### Phiếu nhập kho: dòng "Tổng tiền (theo bộ lọc)" dưới danh sách — ĐÃ lên `main` (08/12), chỉ web
 Tổng cột "Tổng tiền vốn" của cả bộ lọc (`sumCostAmount` ở `GET /stock-imports`), không phải 20 dòng đang xem. App chưa có.
 Đã kiểm: typecheck server + web, lint; curl trên `kho_db` khớp SQL (không lọc / lọc ngày / lọc NCC / pageSize=1); chụp headless.
 
@@ -73,11 +73,11 @@ Nút "Xuất Excel" ở trang danh sách, theo bộ lọc đã áp, chỉ phiế
 Server chỉ thêm cờ `?withSpentItems=1` ở `GET /expense-proposals`. Đã kiểm: typecheck + lint, 12 ca script trên hàm dựng dòng
 và file Excel đọc lại, 11 ca curl trên `kho_db` (lọc ngày/quán chi, chỉ phiếu Hoàn thành, phạm vi SELF). Dữ liệu thử đã dọn.
 
-### Order bánh: lọc NHIỀU trạng thái (web ô tick, app chip) — CHỈ ở `dev`, CHƯA thử trên máy, CHƯA OTA
+### Order bánh: lọc NHIỀU trạng thái (web ô tick, app chip) — ĐÃ lên `main` (08/12), CHƯA thử trên máy, CHƯA OTA
 Server nhận `status=A,B`; tổng hợp / Excel cộng đơn huỷ khi bộ lọc có "Đã huỷ". **Server lên `main` trước rồi mới OTA.**
 Đã kiểm: typecheck 3 app, lint web, `expo export`; curl + hàm cộng trên `kho_dev_copy` khớp SQL; Playwright web (tick 2 ô → 4 đơn, tải lại giữ tick).
 
-### Phiếu điều chuyển chuyển được đồ thành phẩm (chỉ nhóm Thành phẩm) — CHỈ ở `dev`, có migration, app cần OTA
+### Phiếu điều chuyển chuyển được đồ thành phẩm (chỉ nhóm Thành phẩm) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, CHƯA OTA
 Server + web + app (form, chi tiết); Check Cost + ô xem phiếu gốc + tool MCP `list_material_transfers`. Excel chưa nhận dòng thành phẩm.
 Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng; 11 ca curl trên `kho_db`,
 Check Cost 2 quán lệch đúng 10 × 500 g, Playwright tạo/sửa phiếu trên web. Đã dọn. Chưa thử app trên máy.
@@ -100,7 +100,7 @@ Server + app (icon, kiểu). Đã kiểm: typecheck server + mobile, curl đủ 
 ### Danh sách phiếu kiểm: cột Ghi chú xuống dòng — ĐÃ lên `staging` + `main`, CHƯA bấm thử
 Chỉ web. Đã kiểm: typecheck + lint web.
 
-### Invoice processing + cờ "Hộ kinh doanh" trên tài khoản quán — CHỈ ở `dev`, CHƯA bấm thử trên trình duyệt, có migration
+### Invoice processing + cờ "Hộ kinh doanh" trên tài khoản quán — ĐÃ lên `main` (08/12), CHƯA bấm thử trên trình duyệt, có migration
 Trang Quản trị › Invoice processing (quyền mới `INVOICE_PROCESSING`, phải tick cho vai trò không phải admin). Chọn/bỏ NCC trên
 phiếu (bỏ = không tính ở đâu cả). Cờ HKD ở form tạo/sửa tài khoản web + app (app cần OTA). 2 migration. Đã kiểm: typecheck 3 app, lint web; migrate DB trắng + `kho_db`, drift rỗng; curl
 trên `kho_db` (tổng NCC × quán khớp SQL, PUT user thiếu trường giữ cờ, PUT phiếu lưu đúng); 3 trang web trả 200. Đã dọn.
