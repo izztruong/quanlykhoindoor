@@ -47,7 +47,7 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Danh mục (Đồ thành phẩm, Hàng hoá, NCC, Nhóm, Đơn vị, Kho) giữ trang + ô tìm + bộ lọc khi quay lại — trên `dev`, CHƯA lên staging/main, chỉ web
+### Danh mục (Đồ thành phẩm, Hàng hoá, NCC, Nhóm, Đơn vị, Kho) giữ trang + ô tìm + bộ lọc khi quay lại — ĐÃ lên `staging` + `main` (09/12), chỉ web
 Đã bấm thử headless trên `kho_dev_copy`: Trở lại trình duyệt, link "← Đồ thành phẩm", F5 đều về đúng trang/bộ lọc/ô tìm.
 
 ### Phiếu điều chuyển: lọc theo quán gửi và quán nhận (hai ô riêng) — ĐÃ lên `staging` + `main` (09/12), chỉ web, CHƯA bấm thử
