@@ -15,6 +15,8 @@ import { formatVatPercent, shopLabel, stockImportTotal, stockImportVatTotal, wit
 export function StockImportDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { can } = useCan();
+  // Giá nhập chỉ cho người có quyền "Giá theo NCC" — server trả null, ở đây bỏ luôn các dòng tiền. Chép theo web.
+  const seePrices = can("SUPPLIER_PRICES", "VIEW");
   const query = useStockImport(can("STOCK_IMPORTS") ? (id ?? "") : "");
   const row = query.data;
 
@@ -39,8 +41,8 @@ export function StockImportDetail() {
               <InfoRow label="Nhà cung cấp" value={row.supplier?.name ?? "—"} />
               <InfoRow label="Hình thức" value={labels.transactionForm(row.form)} />
               <InfoRow label="Ghi chú" value={row.note || "—"} />
-              <InfoRow label="Tổng tiền vốn" value={formatCurrency(stockImportTotal(row))} />
-              <InfoRow label="Tổng tiền có VAT" value={formatCurrency(stockImportVatTotal(row))} />
+              {seePrices && <InfoRow label="Tổng tiền vốn" value={formatCurrency(stockImportTotal(row))} />}
+              {seePrices && <InfoRow label="Tổng tiền có VAT" value={formatCurrency(stockImportVatTotal(row))} />}
             </CardBody>
           </Card>
           {row.items.map((item) => (
@@ -49,11 +51,15 @@ export function StockImportDetail() {
                 <CardTitle>{item.product.name}</CardTitle>
                 <InfoRow label="Mã · ĐVT" value={`${item.product.code} · ${item.product.unit.name}`} />
                 <InfoRow label="Số lượng" value={formatNumber(item.quantity)} />
-                <InfoRow label="Giá vốn" value={formatCurrency(item.costPrice)} />
-                <InfoRow label="VAT" value={formatVatPercent(item.vatPercent)} />
-                <InfoRow label="Giá VAT" value={formatCurrency(withVat(item.costPrice, item.vatPercent))} />
-                <InfoRow label="Tiền vốn" value={formatCurrency(item.costAmount)} />
-                <InfoRow label="Tiền vốn VAT" value={formatCurrency(withVat(item.costAmount, item.vatPercent))} />
+                {seePrices && (
+                  <>
+                    <InfoRow label="Giá vốn" value={formatCurrency(item.costPrice ?? 0)} />
+                    <InfoRow label="VAT" value={formatVatPercent(item.vatPercent)} />
+                    <InfoRow label="Giá VAT" value={formatCurrency(withVat(item.costPrice ?? 0, item.vatPercent))} />
+                    <InfoRow label="Tiền vốn" value={formatCurrency(item.costAmount ?? 0)} />
+                    <InfoRow label="Tiền vốn VAT" value={formatCurrency(withVat(item.costAmount ?? 0, item.vatPercent))} />
+                  </>
+                )}
                 <InfoRow label="Ghi chú" value={item.note || "—"} />
               </CardBody>
             </Card>

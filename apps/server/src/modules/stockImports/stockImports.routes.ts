@@ -10,6 +10,13 @@ import { parseDateRange, parsePagination } from "../../utils/pagination";
 import { HttpError } from "../../utils/httpError";
 import { withCatalogVat } from "../../utils/vat";
 import {
+  canSeeImportPrices,
+  dropCostPrices,
+  hideImportPrices,
+  keepPreviousCostPrices,
+  resolveImportCostPrices,
+} from "../../utils/importPrice";
+import {
   MAX_IMAGES_PER_IMPORT,
   stockImportByCodesSchema,
   MAX_IMAGE_BYTES,
@@ -36,6 +43,15 @@ const detailInclude = {
 function toApiRow<T extends { _count: { images: number } }>(row: T) {
   const { _count, ...rest } = row;
   return { ...rest, imageCount: _count.images };
+}
+
+/** Mọi phiếu trả ra ngoài đi qua đây: phẳng hoá ảnh + xoá giá nhập nếu người gọi không có quyền xem. */
+function toApiRowFor<T extends { _count: { images: number }; items: { costPrice: unknown; costAmount: unknown }[] }>(
+  row: T,
+  user: AuthUser | undefined,
+) {
+  const out = toApiRow(row);
+  return canSeeImportPrices(user) ? out : hideImportPrices(out);
 }
 
 /**
@@ -161,19 +177,21 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     sumCostAmountVat(where),
   ]);
 
+  // Tổng tiền vốn là giá nhập — ẩn như từng dòng. Tổng tiền xuất đọc giá danh mục nên vẫn trả.
+  const seePrices = canSeeImportPrices(req.user);
   res.json({
-    items: rows.map(toApiRow),
+    items: rows.map((row) => toApiRowFor(row, req.user)),
     total,
     page,
     pageSize,
-    sumCostAmount: Number(sum._sum.costAmount ?? 0),
-    sumCostAmountVat: costAmountVat,
+    sumCostAmount: seePrices ? Number(sum._sum.costAmount ?? 0) : null,
+    sumCostAmountVat: seePrices ? costAmountVat : null,
     sumExportAmount: exportAmount,
   });
 });
 
 stockImportsRouter.get("/:id", requirePermission("STOCK_IMPORTS"), async (req, res) => {
-  res.json(toApiRow(await findScopedImport(req.params.id as string, req.user)));
+  res.json(toApiRowFor(await findScopedImport(req.params.id as string, req.user), req.user));
 });
 
 stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res) => {
@@ -186,7 +204,12 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
   });
   if (!warehouse) throw new HttpError(404, "Không tìm thấy kho hàng");
 
-  const lines = await withCatalogVat(prisma, data.items);
+  // Giá trống (hoặc người không có quyền xem giá) → giá nhập theo NCC của phiếu, không có thì 0.
+  const priced = await resolveImportCostPrices(
+    prisma,
+    (canSeeImportPrices(req.user) ? data.items : dropCostPrices(data.items)).map((it) => ({ ...it, supplierId: data.supplierId })),
+  );
+  const lines = await withCatalogVat(prisma, priced);
   const item = await prisma.stockImport.create({
     data: {
       // Form tạo tay không có ô nhập mã nên luôn tự sinh; vẫn tôn trọng `code` nếu ai đó gửi lên, để
@@ -216,7 +239,7 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
   });
 
   res.status(201).json({
-    ...toApiRow(item),
+    ...toApiRowFor(item, req.user),
     affectedCostChecks: await affectedCostChecks(warehouse.shopUserId, data.transactionAt),
   });
 });
@@ -228,7 +251,7 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
  * ADD+EDIT vì nó ghi đè theo `code`; tiền lệ cho "thêm mới thuần" là `otherExpenses`/`shiftExpenses`.
  *
  * Gộp mọi phép kiểm thành một query mỗi loại thay vì lặp `POST /` N lần (N phiếu × 4 query ≈ 800
- * round-trip Neon cho một file 200 phiếu). Vẫn giữ đủ 4 chốt của `POST /`: kho thuộc quán, giá NCC,
+ * round-trip Neon cho một file 200 phiếu). Vẫn giữ đủ 4 chốt của `POST /`: kho thuộc quán, giá trống → giá NCC → 0,
  * `status: "COMPLETED"`, `costAmount = SL × giá`.
  */
 stockImportsRouter.post("/bulk-import", requirePermission("STOCK_IMPORTS"), async (req, res) => {
@@ -326,10 +349,19 @@ stockImportsRouter.post("/bulk-import", requirePermission("STOCK_IMPORTS"), asyn
       }
       const idByCode = new Map(created.map((row) => [row.code, row.id]));
 
-      const lines = await withCatalogVat(
+      // Ô giá trống trong file (hoặc người không có quyền xem giá) → giá nhập theo NCC của phiếu, không có thì 0.
+      const seePrices = canSeeImportPrices(req.user);
+      const priced = await resolveImportCostPrices(
         tx,
-        items.flatMap((it, index) => it.items.map((line) => ({ ...line, stockImportId: idByCode.get(codes[index]!)! }))),
+        items.flatMap((it, index) =>
+          (seePrices ? it.items : dropCostPrices(it.items)).map((line) => ({
+            ...line,
+            supplierId: it.supplierId,
+            stockImportId: idByCode.get(codes[index]!)!,
+          })),
+        ),
       );
+      const lines = await withCatalogVat(tx, priced);
       await tx.stockImportItem.createMany({
         data: lines.map((line) => ({
           stockImportId: line.stockImportId,
@@ -383,8 +415,15 @@ stockImportsRouter.put("/:id", requirePermission("STOCK_IMPORTS"), async (req, r
     throw new HttpError(400, "Không đổi được kho của phiếu đã lưu — hãy xoá phiếu và tạo lại");
   }
 
+  // Giá: người có quyền thấy giá cũ trên form nên ô trống = cố ý tra lại giá NCC. Người KHÔNG có quyền không thấy
+  // giá cũ → giữ giá dòng cũ cùng hàng, dòng mới mới tra (xem `keepPreviousCostPrices`).
+  const ownLines = canSeeImportPrices(req.user) ? data.items : keepPreviousCostPrices(dropCostPrices(data.items), existing.items);
+  const priced = await resolveImportCostPrices(
+    prisma,
+    ownLines.map((it) => ({ ...it, supplierId: data.supplierId })),
+  );
   // PUT xoá rồi tạo lại dòng, nên dòng không gửi `vatPercent` sẽ về VAT danh mục — form sửa phải gửi lại số cũ.
-  const lines = await withCatalogVat(prisma, data.items);
+  const lines = await withCatalogVat(prisma, priced);
   const updated = await prisma.$transaction(async (tx) => {
     await tx.stockImportItem.deleteMany({ where: { stockImportId: id } });
     return tx.stockImport.update({
@@ -413,7 +452,7 @@ stockImportsRouter.put("/:id", requirePermission("STOCK_IMPORTS"), async (req, r
   });
 
   res.json({
-    ...toApiRow(updated),
+    ...toApiRowFor(updated, req.user),
     // Cả mốc cũ lẫn mốc mới — xem chú thích affectedCostChecks.
     affectedCostChecks: await affectedCostChecks(
       existing.warehouse.shopUser?.id ?? null,

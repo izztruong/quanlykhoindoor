@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../config/db";
 import { requireAnyPermission, requirePermission } from "../../middleware/auth";
 import type { Prisma } from "../../generated/prisma/client";
+import { canSeeImportPrices } from "../../utils/importPrice";
 import { productSupplierPricesPutSchema } from "./productSupplierPrices.schemas";
 
 export const productSupplierPricesRouter = Router();
@@ -33,7 +34,8 @@ productSupplierPricesRouter.get("/", readPricesGuard, async (req, res) => {
     where: { supplierId },
     include: priceInclude,
   });
-  res.json({ items });
+  // Giá NHẬP chỉ cho người có quyền "Giá theo NCC" (utils/importPrice.ts). Form điều chuyển chỉ cần giá xuất.
+  res.json({ items: canSeeImportPrices(req.user) ? items : items.map((it) => ({ ...it, importPrice: null })) });
 });
 
 productSupplierPricesRouter.put("/", requirePermission("SUPPLIER_PRICES", "EDIT"), async (req, res) => {

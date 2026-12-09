@@ -3,7 +3,6 @@
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useProducts, useSuppliers, useWarehouses } from "@/hooks/useCatalog";
-import { useProductSupplierPrices } from "@/hooks/useProductSupplierPrices";
 import { useBulkImportStockImports, type StockImportInput, type StockImportDuplicate } from "@/hooks/useStockImports";
 import { ApiError, api } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
@@ -47,7 +46,11 @@ interface ImportResult {
 }
 
 export function StockImportExcelActions({ filter, scopeAll }: Props) {
-  const { user: currentUser } = useCan();
+  const { user: currentUser, can } = useCan();
+  // Giá nhập chỉ cho người có quyền "Giá theo NCC": không có quyền thì file xuất để trống các ô giá/tiền vốn
+  // (giữ nguyên bố cục cột dùng chung với mẫu và phần nhập), và cột Giá vốn khi nhập bị server bỏ qua.
+  const seePrices = can("SUPPLIER_PRICES", "VIEW");
+  const priceCell = (v: number) => (seePrices ? v : "");
   const { data: allWarehouses = [] } = useWarehouses();
   // Cùng luật với form nhập tay: phạm vi SELF chỉ nhập được vào kho của quán mình, nên mẫu Excel và
   // phần kiểm mã kho chỉ nhận kho đó — báo "mã kho không hợp lệ" ngay khi đọc file, không đợi server.
@@ -57,7 +60,6 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
   );
   const { data: suppliers = [] } = useSuppliers();
   const { data: products = [] } = useProducts({ activeOnly: true });
-  const { data: prices = [] } = useProductSupplierPrices();
   const bulkImport = useBulkImportStockImports();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -166,8 +168,8 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
               row.warehouse?.shopUser?.name ?? row.warehouse?.name ?? "",
               // `supplierId` nullable trong DB (phiếu sinh từ SL nhận của đơn hàng cũ không biết NCC).
               row.supplier?.name ?? "",
-              row.items.reduce((sum, line) => sum + Number(line.costAmount), 0),
-              row.items.reduce((sum, line) => sum + withVat(line.costAmount, line.vatPercent), 0),
+              priceCell(row.items.reduce((sum, line) => sum + Number(line.costAmount ?? 0), 0)),
+              priceCell(row.items.reduce((sum, line) => sum + withVat(line.costAmount ?? 0, line.vatPercent), 0)),
               // Giá xuất = giá vốn HIỆN TẠI trong danh mục, đọc lúc xuất — xem lib/stockImportExport.ts.
               totalExportAmount(row.items),
               row.imageCount ?? 0,
@@ -201,16 +203,16 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
                 row.code,
                 line.product.code,
                 Number(line.quantity),
-                Number(line.costPrice),
+                priceCell(Number(line.costPrice ?? 0)),
                 line.note ?? "",
                 row.warehouse?.shopUser?.name ?? row.warehouse?.name ?? "",
                 row.supplier?.name ?? "",
                 line.product.name,
                 line.product.unit?.name ?? "",
                 line.vatPercent != null ? Number(line.vatPercent) : "",
-                withVat(line.costPrice, line.vatPercent),
-                Number(line.costAmount),
-                withVat(line.costAmount, line.vatPercent),
+                priceCell(withVat(line.costPrice ?? 0, line.vatPercent)),
+                priceCell(Number(line.costAmount ?? 0)),
+                priceCell(withVat(line.costAmount ?? 0, line.vatPercent)),
                 exportPrice(line),
                 exportAmount(line),
               ]),
@@ -270,7 +272,6 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
       const warehouseByCode = new Map(warehouses.map((w) => [w.code.trim().toLowerCase(), w]));
       const supplierByCode = new Map(suppliers.map((s) => [s.code.trim().toLowerCase(), s]));
       const productByCode = new Map(products.map((p) => [p.code.trim().toLowerCase(), p]));
-      const priceByPair = new Map(prices.map((p) => [`${p.supplierId}|${p.productId}`, Number(p.importPrice)]));
 
       // ---- Sheet Phiếu ----
       // `drafts` khoá bằng mã viết THƯỜNG, còn `tempCode` giữ nguyên chữ người dùng gõ. Nhờ vậy vừa
@@ -285,7 +286,8 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
         type: string;
         form: string;
         note?: string;
-        lines: { productId: string; quantity: number; costPrice: number; note?: string }[];
+        /** `costPrice` undefined = ô trống: server lấy giá nhập theo NCC, không có thì 0. */
+        lines: { productId: string; quantity: number; costPrice?: number; note?: string }[];
       }
       const drafts = new Map<string, Draft>();
 
@@ -376,19 +378,11 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
           return;
         }
 
+        // Ô trống → server lấy giá nhập theo NCC của phiếu, NCC chưa có giá thì 0 (`resolveImportCostPrices`).
+        // Không có quyền "Giá theo NCC" thì server bỏ qua cả số gõ vào — chỉ số lượng là của người nhập.
         const priceText = text(DONG_HANG_COL.costPrice);
-        let costPrice: number;
-        if (!priceText) {
-          // Để trống thì lấy giá nhập của NCC trên đầu phiếu — giống form tạo phiếu tự điền.
-          const fromPriceList = priceByPair.get(`${draft.supplierId}|${product.id}`);
-          if (fromPriceList === undefined) {
-            errors.push(
-              `${where}: "${product.name}" chưa có giá thiết lập cho NCC của phiếu "${tempCode}", nên không bỏ trống Giá vốn được.`,
-            );
-            return;
-          }
-          costPrice = fromPriceList;
-        } else {
+        let costPrice: number | undefined;
+        if (priceText) {
           const parsed = parseNumber(raw(DONG_HANG_COL.costPrice), priceText);
           if (parsed === null || parsed < 0) {
             errors.push(`${where}: Giá vốn phải là số ≥ 0 ("${priceText}").`);
@@ -512,8 +506,15 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
               <code>- = + @</code>. Đây cũng chính là tên để đặt cho ảnh chứng từ khi đính hàng loạt.
             </p>
             <p className="text-slate-600">
-              Thời gian nhập <b>phải có giờ</b> (vd 15/08/2026 08:30) vì đó là mốc kỳ Check Cost. Giá vốn để trống thì lấy giá
-              nhập của NCC; NCC chưa khai giá cho hàng đó thì <b>phải gõ rõ giá</b> — gõ <b>0</b> nếu chưa có giá.
+              Thời gian nhập <b>phải có giờ</b> (vd 15/08/2026 08:30) vì đó là mốc kỳ Check Cost. {seePrices ? (
+                <>
+                  Giá vốn để trống thì lấy <b>giá nhập theo NCC</b> của phiếu; NCC chưa khai giá cho hàng đó thì ghi <b>0</b>.
+                </>
+              ) : (
+                <>
+                  Chỉ cần <b>số lượng</b> — giá vốn tự lấy theo bảng giá NCC (chưa có giá thì 0), cột Giá vốn trong file bị bỏ qua.
+                </>
+              )}
               VAT của từng dòng lấy theo <b>VAT (%) trong danh mục hàng hoá</b>; cần mức khác thì sửa phiếu sau khi nhập.
             </p>
             <p className="text-slate-600">

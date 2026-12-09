@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/Input";
 import { ErrorState, LoadingState, Screen } from "@/components/ui/Screen";
 import { Select } from "@/components/ui/Select";
 import { useProducts, useSuppliers, useWarehouses } from "@/hooks/useCatalog";
-import { useProductSupplierPrices } from "@/hooks/useProductSupplierPrices";
 import { useCreateStockImport } from "@/hooks/useStockImports";
 import { formatCurrency } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
@@ -21,6 +20,7 @@ import { formOptions, typeOptions, withVat } from "./stockImport";
 interface Row {
   product: Product;
   quantity: string;
+  /** Chuỗi rỗng = không gửi giá: server lấy giá nhập theo NCC của phiếu, chưa có thì 0. */
   costPrice: string;
   /** Chuỗi rỗng = không VAT (gửi `null`). Điền sẵn theo VAT danh mục khi thêm hàng. */
   vatPercent: string;
@@ -39,11 +39,12 @@ const number = (value: string) => (value.trim() ? Number(value.replace(",", ".")
 export function StockImportForm() {
   const router = useRouter();
   const { can, user: currentUser, scopeAll } = useCan();
+  // Giá nhập chỉ cho người có quyền "Giá theo NCC" — không có quyền thì form chỉ còn số lượng. Chép theo web.
+  const seePrices = can("SUPPLIER_PRICES", "VIEW");
   const create = useCreateStockImport();
   const warehouses = useWarehouses();
   const suppliers = useSuppliers();
   const products = useProducts({ activeOnly: true });
-  const prices = useProductSupplierPrices();
 
   const [type, setType] = useState("PURCHASE");
   const [warehouseId, setWarehouseId] = useState("");
@@ -61,7 +62,7 @@ export function StockImportForm() {
     .map((w) => ({ value: w.id, label: w.name, sublabel: w.shopUser?.name }));
   if (!warehouseId && warehouseOptions.length === 1) setWarehouseId(warehouseOptions[0].value);
 
-  const queries = [warehouses, suppliers, products, prices];
+  const queries = [warehouses, suppliers, products];
   const lookupError = queries.find((q) => q.error)?.error;
   const loading = queries.some((q) => q.isLoading);
   const rowAmount = (row: Row) => (number(row.quantity) || 0) * (number(row.costPrice) || 0);
@@ -73,11 +74,8 @@ export function StockImportForm() {
     setRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...values } : r)));
   }
 
-  // NCC chưa khai giá cho hàng này thì để **0**, KHÔNG lấy giá vốn danh mục: giá 0 là dấu "chưa có
-  // giá", đoán một con số là mất dấu đó — và bản web cũng để 0, lệch nhau là hai nền tảng ghi hai số
-  // khác nhau cho cùng một thao tác.
+  // Giá KHÔNG tự điền nữa: để trống thì server lấy giá nhập theo NCC lúc lưu (chưa có thì 0) — như bản web.
   function add(product: Product) {
-    const price = prices.data?.find((p) => p.productId === product.id && p.supplierId === supplierId);
     setRows((prev) =>
       prev.some((r) => r.product.id === product.id)
         ? prev
@@ -86,25 +84,13 @@ export function StockImportForm() {
             {
               product,
               quantity: "1",
-              costPrice: price ? String(price.importPrice) : "0",
+              costPrice: "",
               vatPercent: product.vatPercent != null ? String(Number(product.vatPercent)) : "",
               note: "",
             },
           ],
     );
     setSearch("");
-  }
-
-  function changeSupplier(next: string) {
-    setSupplierId(next);
-    // Giữ dòng đang nhập để người dùng xem/sửa, chỉ nạp lại giá theo NCC mới. NCC mới chưa khai giá
-    // cho hàng nào thì dòng đó về 0 — xem chú thích ở `add`.
-    setRows((prev) =>
-      prev.map((row) => {
-        const price = prices.data?.find((p) => p.productId === row.product.id && p.supplierId === next);
-        return { ...row, costPrice: price ? String(price.importPrice) : "0" };
-      }),
-    );
   }
 
   function submit() {
@@ -116,7 +102,7 @@ export function StockImportForm() {
     for (const row of rows) {
       if (!Number.isFinite(number(row.quantity)) || number(row.quantity) <= 0)
         return setError(`${row.product.name}: số lượng phải lớn hơn 0.`);
-      if (!Number.isFinite(number(row.costPrice)) || number(row.costPrice) < 0)
+      if (seePrices && row.costPrice.trim() && (!Number.isFinite(number(row.costPrice)) || number(row.costPrice) < 0))
         return setError(`${row.product.name}: giá vốn phải là số không âm.`);
       const vat = rowVat(row);
       if (vat != null && (!Number.isFinite(vat) || vat < 0 || vat > 100))
@@ -133,8 +119,9 @@ export function StockImportForm() {
         items: rows.map((r) => ({
           productId: r.product.id,
           quantity: number(r.quantity),
-          costPrice: number(r.costPrice),
-          vatPercent: rowVat(r),
+          // Trống (hoặc không có quyền xem giá) → không gửi, server tra giá NCC. Không có quyền thì cũng không gửi VAT.
+          ...(seePrices && r.costPrice.trim() ? { costPrice: number(r.costPrice) } : {}),
+          ...(seePrices ? { vatPercent: rowVat(r) } : {}),
           note: r.note || undefined,
         })),
       },
@@ -173,7 +160,7 @@ export function StockImportForm() {
                 required
                 value={supplierId}
                 options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
-                onChange={changeSupplier}
+                onChange={setSupplierId}
               />
               <Select label="Hình thức" value={form} options={formOptions} onChange={setForm} />
               <Input label="Ghi chú" value={note} onChangeText={setNote} multiline />
@@ -203,34 +190,51 @@ export function StockImportForm() {
                       value={row.quantity}
                       onChangeText={(quantity) => patch(i, { quantity })}
                     />
-                    <Input
-                      containerStyle={{ flex: 1 }}
-                      label="Giá vốn"
-                      required
-                      keyboardType="decimal-pad"
-                      value={row.costPrice}
-                      onChangeText={(costPrice) => patch(i, { costPrice })}
-                    />
-                    <Input
-                      containerStyle={{ width: 80 }}
-                      label="VAT (%)"
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                      value={row.vatPercent}
-                      onChangeText={(vatPercent) => patch(i, { vatPercent })}
-                    />
+                    {seePrices && (
+                      <>
+                        <Input
+                          containerStyle={{ flex: 1 }}
+                          label="Giá vốn"
+                          keyboardType="decimal-pad"
+                          placeholder="Trống = giá NCC"
+                          value={row.costPrice}
+                          onChangeText={(costPrice) => patch(i, { costPrice })}
+                        />
+                        <Input
+                          containerStyle={{ width: 80 }}
+                          label="VAT (%)"
+                          keyboardType="decimal-pad"
+                          placeholder="0"
+                          value={row.vatPercent}
+                          onChangeText={(vatPercent) => patch(i, { vatPercent })}
+                        />
+                      </>
+                    )}
                   </View>
                   <Input label="Ghi chú hàng hoá" value={row.note} onChangeText={(note) => patch(i, { note })} />
-                  <InfoRow label="Giá VAT" value={formatCurrency(withVat(number(row.costPrice) || 0, rowVat(row)))} />
-                  <InfoRow label="Tiền vốn" value={formatCurrency(rowAmount(row))} />
-                  <InfoRow label="Tiền vốn VAT" value={formatCurrency(withVat(rowAmount(row), rowVat(row)))} />
+                  {seePrices && row.costPrice.trim() ? (
+                    <>
+                      <InfoRow label="Giá VAT" value={formatCurrency(withVat(number(row.costPrice) || 0, rowVat(row)))} />
+                      <InfoRow label="Tiền vốn" value={formatCurrency(rowAmount(row))} />
+                      <InfoRow label="Tiền vốn VAT" value={formatCurrency(withVat(rowAmount(row), rowVat(row)))} />
+                    </>
+                  ) : null}
                   <Button title="Bỏ dòng" variant="ghost" size="sm" onPress={() => setRows((prev) => prev.filter((_, j) => j !== i))} />
                 </CardBody>
               </Card>
             );
           })}
-          <InfoRow label="Tổng tiền vốn" value={formatCurrency(total)} />
-          <InfoRow label="Tổng tiền có VAT" value={formatCurrency(totalVat)} />
+          {seePrices ? (
+            <>
+              <InfoRow label="Tổng tiền vốn" value={formatCurrency(total)} />
+              <InfoRow label="Tổng tiền có VAT" value={formatCurrency(totalVat)} />
+              {rows.some((r) => !r.costPrice.trim()) ? (
+                <Text style={{ color: colors.textMuted }}>Dòng để trống giá sẽ lấy giá nhập theo NCC khi lưu (chưa có giá thì 0) — chưa tính vào tổng.</Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={{ color: colors.textMuted }}>Chỉ cần nhập số lượng — giá vốn tự lấy theo bảng giá NCC.</Text>
+          )}
           {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
           <Button title="Lưu phiếu" loading={create.isPending} disabled={!!lookupError} onPress={submit} fullWidth />
         </Screen>

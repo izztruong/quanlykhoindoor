@@ -34,9 +34,11 @@ export function StockImportDetailClient({ id }: { id: string }) {
   const canDelete = !locked && can(currentUser, "STOCK_IMPORTS", "DELETE");
   // Đính ảnh chỉ cần quyền Thêm — người gõ phiếu phải đính được chứng từ cho phiếu mình vừa tạo.
   const canManageImages = can(currentUser, "STOCK_IMPORTS", "EDIT") || can(currentUser, "STOCK_IMPORTS", "ADD");
-  const total = item.items.reduce((sum, line) => sum + Number(line.costAmount), 0);
+  // Giá nhập chỉ cho người có quyền "Giá theo NCC" — server trả null, ở đây bỏ luôn cột và dòng tổng.
+  const seePrices = can(currentUser, "SUPPLIER_PRICES", "VIEW");
+  const total = item.items.reduce((sum, line) => sum + Number(line.costAmount ?? 0), 0);
   // VAT% chốt trên từng dòng lúc lập phiếu — không đọc VAT hiện hành của danh mục.
-  const totalVat = item.items.reduce((sum, line) => sum + withVat(line.costAmount, line.vatPercent), 0);
+  const totalVat = item.items.reduce((sum, line) => sum + withVat(line.costAmount ?? 0, line.vatPercent), 0);
   // Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt vào phiếu) — xem lib/stockImportExport.ts.
   const totalExport = totalExportAmount(item.items);
 
@@ -128,14 +130,18 @@ export function StockImportDetailClient({ id }: { id: string }) {
             <div className="text-slate-400">Người tạo</div>
             <div className="font-medium text-slate-800">{item.createdBy?.name ?? "—"}</div>
           </div>
-          <div>
-            <div className="text-slate-400">Tổng tiền vốn</div>
-            <div className="font-semibold text-slate-800">{formatCurrency(total)}</div>
-          </div>
-          <div>
-            <div className="text-slate-400">Tổng tiền có VAT</div>
-            <div className="font-semibold text-slate-800">{formatCurrency(totalVat)}</div>
-          </div>
+          {seePrices && (
+            <>
+              <div>
+                <div className="text-slate-400">Tổng tiền vốn</div>
+                <div className="font-semibold text-slate-800">{formatCurrency(total)}</div>
+              </div>
+              <div>
+                <div className="text-slate-400">Tổng tiền có VAT</div>
+                <div className="font-semibold text-slate-800">{formatCurrency(totalVat)}</div>
+              </div>
+            </>
+          )}
           <div>
             <div className="text-slate-400" title="Theo giá vốn hiện tại của hàng hoá trong danh mục">Tổng tiền xuất</div>
             <div className="font-semibold text-slate-800">{formatCurrency(totalExport)}</div>
@@ -160,11 +166,15 @@ export function StockImportDetailClient({ id }: { id: string }) {
                 <th className="border border-slate-200 px-4 py-2 text-left">Hàng hoá</th>
                 <th className="border border-slate-200 px-4 py-2 text-left">Đơn vị</th>
                 <th className="border border-slate-200 px-4 py-2 text-right">Số lượng</th>
-                <th className="border border-slate-200 px-4 py-2 text-right">Giá vốn</th>
-                <th className="border border-slate-200 px-4 py-2 text-right">VAT</th>
-                <th className="border border-slate-200 px-4 py-2 text-right">Giá VAT</th>
-                <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền</th>
-                <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền VAT</th>
+                {seePrices && (
+                  <>
+                    <th className="border border-slate-200 px-4 py-2 text-right">Giá vốn</th>
+                    <th className="border border-slate-200 px-4 py-2 text-right">VAT</th>
+                    <th className="border border-slate-200 px-4 py-2 text-right">Giá VAT</th>
+                    <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền</th>
+                    <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền VAT</th>
+                  </>
+                )}
                 <th className="border border-slate-200 px-4 py-2 text-right" title="Giá vốn hiện tại của hàng hoá trong danh mục">
                   Giá xuất
                 </th>
@@ -178,11 +188,15 @@ export function StockImportDetailClient({ id }: { id: string }) {
                   <td className="border border-slate-200 px-4 py-2">{line.product.name}</td>
                   <td className="border border-slate-200 px-4 py-2">{line.product.unit?.name ?? "-"}</td>
                   <td className="border border-slate-200 px-4 py-2 text-right">{formatNumber(Number(line.quantity))}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(line.costPrice)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatVatPercent(line.vatPercent)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(withVat(line.costPrice, line.vatPercent))}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(line.costAmount)}</td>
-                  <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(withVat(line.costAmount, line.vatPercent))}</td>
+                  {seePrices && (
+                    <>
+                      <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(line.costPrice ?? 0)}</td>
+                      <td className="border border-slate-200 px-4 py-2 text-right">{formatVatPercent(line.vatPercent)}</td>
+                      <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(withVat(line.costPrice ?? 0, line.vatPercent))}</td>
+                      <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(line.costAmount ?? 0)}</td>
+                      <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(withVat(line.costAmount ?? 0, line.vatPercent))}</td>
+                    </>
+                  )}
                   <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(exportPrice(line))}</td>
                   <td className="border border-slate-200 px-4 py-2 text-right">{formatCurrency(exportAmount(line))}</td>
                   <td className="border border-slate-200 px-4 py-2 text-slate-600">{line.note || "-"}</td>

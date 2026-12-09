@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { SalesOrderStatus } from "../../generated/prisma/client";
 import { requirePermission } from "../../middleware/auth";
 import { HttpError } from "../../utils/httpError";
+import { canSeeImportPrices } from "../../utils/importPrice";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import { getPurchaseSummary } from "./purchaseSummary.service";
 
@@ -24,5 +25,7 @@ purchaseSummaryRouter.get("/", requirePermission("PURCHASE_SUMMARY"), async (req
   if (statuses.length === 0) throw new HttpError(400, "Trạng thái đơn hàng không hợp lệ");
 
   const { items, total } = await getPurchaseSummary({ from, to, createdById, statuses, skip, take });
-  res.json({ items, total, page, pageSize });
+  // Đơn giá/thành tiền ở đây là giá NHẬP theo NCC — chỉ cho người có quyền "Giá theo NCC" (utils/importPrice.ts).
+  const shown = canSeeImportPrices(req.user) ? items : items.map((it) => ({ ...it, importPrice: null, amount: null }));
+  res.json({ items: shown, total, page, pageSize });
 });

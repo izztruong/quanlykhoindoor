@@ -47,6 +47,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Giá nhập chỉ cho quyền "Giá theo NCC"; phiếu nhập chỉ cần số lượng (trống giá → giá NCC → 0) — CHƯA lên `staging`/`main`
+Áp ở phiếu nhập kho (danh sách, chi tiết, form, Excel, app), bảng giá NCC, Tổng hợp đặt NCC; KHÔNG áp ở Invoice và Order bánh.
+Đã thử: 22 ca curl + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
+
 ### Phiếu điều chuyển: quán gửi lập → quán nhận xác nhận SL → hoàn thành — CHƯA lên `staging`/`main`, CÓ MIGRATION
 Phiếu cũ thành "Hoàn thành", SL nhận = SL gửi (Check Cost cũ tính lại ra đúng như code cũ). Web + app + thông báo đẩy 2 loại + MCP.
 Đã thử: migrate deploy DB trắng + drift rỗng; 24 ca curl + lọc nguồn Check Cost + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.

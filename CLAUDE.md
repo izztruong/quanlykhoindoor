@@ -242,6 +242,13 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   kỳ ở cả hai bên. Hàng đặt được qua **cặp** `InternalOrderPair` (một đồ thành phẩm `THANH_PHAM` ↔ một hàng hoá, cùng đơn vị); giá
   nội bộ = `Product.costPrice`, chốt vào dòng lúc quán bán xác nhận. **Quán bán không được là tiệm bánh** — Check Cost tiệm bánh
   đọc "Bánh bán ra" thay cho POS và bỏ qua order nội bộ. Đổi schema `InternalOrderItem` thì ngó lại Check Cost.
+- **GIÁ NHẬP chỉ trả cho người có `SUPPLIER_PRICES.VIEW`** ("Giá theo NCC") — `StockImportItem.costPrice`/`costAmount`,
+  tổng tiền vốn của danh sách phiếu nhập, `ProductSupplierPrice.importPrice`, đơn giá/thành tiền Tổng hợp đặt NCC.
+  Server tự xoá (`utils/importPrice.ts` → `hideImportPrices`, `canSeeImportPrices`); endpoint mới trả giá nhập mà quên
+  gọi là hở. Cố ý KHÔNG áp ở Invoice processing, Order bánh và tool MCP. Giá xuất (`Product.costPrice`) vẫn hiện.
+  Ghi phiếu nhập: giá **trống → server lấy giá nhập theo NCC của phiếu, chưa có thì 0** (`resolveImportCostPrices`,
+  cả POST/PUT/Excel); người không có quyền thì server **bỏ qua giá họ gửi**, và ở PUT giữ giá dòng cũ cùng hàng
+  (`keepPreviousCostPrices`) — họ không thấy giá cũ nên không gửi lại được.
 - **`StockImportItem.vatPercent` CHỐT vào dòng** (chỉ để hiển thị giá/thành tiền có VAT; Check Cost không đọc).
   Mọi đường ghi dòng phiếu nhập — POST/PUT/bulk-import ở `stockImports` **và** phiếu tự sinh ở `bakeryOrders` —
   phải đi qua `withCatalogVat` (`utils/vat.ts`): thiếu trường thì lấy VAT danh mục, `null` = cố ý không VAT.

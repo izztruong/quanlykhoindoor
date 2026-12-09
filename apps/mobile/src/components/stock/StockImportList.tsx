@@ -77,7 +77,8 @@ export function StockImportList() {
                     { label: "Thời gian", value: formatDateVN(row.transactionAt) },
                     { label: "Quán", value: shopLabel(row.warehouse) },
                     { label: "Nhà cung cấp", value: row.supplier?.name ?? "—" },
-                    { label: "Tổng tiền vốn", value: formatCurrency(stockImportTotal(row)) },
+                    // Giá nhập chỉ cho người có quyền "Giá theo NCC".
+                    ...(can("SUPPLIER_PRICES", "VIEW") ? [{ label: "Tổng tiền vốn", value: formatCurrency(stockImportTotal(row)) }] : []),
                   ]}
                 />
               )}

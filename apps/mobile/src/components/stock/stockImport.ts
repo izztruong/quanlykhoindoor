@@ -11,7 +11,7 @@ export const formOptions = ["CASH", "BANK_TRANSFER", "DEBT", "OTHER"].map((value
 export const typeOptions = ["PURCHASE", "OTHER"].map((value) => ({ value, label: labels.stockImportType(value) }));
 
 /** Thành tiền phiếu không lưu trong DB — cộng lại từ các dòng, giống bản web. */
-export const stockImportTotal = (row: StockImport) => row.items.reduce((sum, item) => sum + Number(item.costAmount), 0);
+export const stockImportTotal = (row: StockImport) => row.items.reduce((sum, item) => sum + Number(item.costAmount ?? 0), 0);
 
 /**
  * Cộng VAT vào một số tiền để HIỂN THỊ — chép từ `apps/web/src/lib/vat.ts`, đổi một bên phải đổi bên kia.
@@ -31,7 +31,7 @@ export function formatVatPercent(vatPercent: number | string | null | undefined)
 
 /** Tổng tiền có VAT — dùng VAT% CHỐT trên từng dòng, không phải VAT danh mục hiện hành. */
 export const stockImportVatTotal = (row: StockImport) =>
-  row.items.reduce((sum, item) => sum + withVat(item.costAmount, item.vatPercent), 0);
+  row.items.reduce((sum, item) => sum + withVat(item.costAmount ?? 0, item.vatPercent), 0);
 
 /** Một quán một kho, nên "phiếu này của quán nào" trả lời bằng chủ kho; kho không có quán thì lấy tên kho. */
 export const shopLabel = (warehouse: Warehouse) => warehouse.shopUser?.name ?? warehouse.name;

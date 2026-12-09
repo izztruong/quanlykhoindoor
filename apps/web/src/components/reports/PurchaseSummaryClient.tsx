@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/Select";
 import { useUserOptions } from "@/hooks/useUsers";
 import { api } from "@/lib/api-client";
 import { clampDateRange } from "@/lib/dateRange";
+import { useCan } from "@/lib/permissions";
 import { exportPurchaseSummaryToExcel } from "@/lib/exportPurchaseSummaryExcel";
 import { formatCurrency, formatNumber, labels } from "@/lib/format";
 import type { PurchaseSummaryRow } from "@/types";
@@ -56,6 +57,8 @@ export function PurchaseSummaryClient() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [exporting, setExporting] = useState(false);
+  const { can } = useCan();
+  const canSeeImportPrices = can("SUPPLIER_PRICES", "VIEW");
 
   // Trang đã chặn ở mức ADMIN nên không cần điều kiện enabled như trang danh sách đơn hàng.
   const { data: users = [] } = useUserOptions();
@@ -115,10 +118,15 @@ export function PurchaseSummaryClient() {
         id: "finalBaseQty",
         cell: ({ row }) => `${formatNumber(row.original.finalBaseQty)} ${row.original.unit?.name ?? ""}`.trim(),
       },
-      { header: "Đơn giá nhập", accessorFn: (row) => formatCurrency(row.importPrice), id: "importPrice" },
-      { header: "Thành tiền", accessorFn: (row) => formatCurrency(row.amount), id: "amount" },
+      // Giá nhập chỉ cho người có quyền "Giá theo NCC" — server đã xoá số, ở đây bỏ luôn cột cho gọn.
+      ...(canSeeImportPrices
+        ? ([
+            { header: "Đơn giá nhập", accessorFn: (row) => formatCurrency(row.importPrice ?? 0), id: "importPrice" },
+            { header: "Thành tiền", accessorFn: (row) => formatCurrency(row.amount ?? 0), id: "amount" },
+          ] satisfies ColumnDef<PurchaseSummaryRow>[])
+        : []),
     ],
-    [],
+    [canSeeImportPrices],
   );
 
   function toggleStatus(status: string) {

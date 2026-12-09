@@ -8,7 +8,8 @@ const KEY = "stock-imports";
 export interface StockImportItemInput {
   productId: string;
   quantity: number;
-  costPrice: number;
+  /** Không gửi = server lấy giá nhập theo NCC của phiếu, NCC chưa có giá thì 0. Người không có quyền xem giá thì server bỏ qua. */
+  costPrice?: number;
   /** Phần trăm (8 = 8%). Không gửi = server lấy VAT danh mục; `null` = cố ý không VAT. */
   vatPercent?: number | null;
   note?: string;
@@ -34,8 +35,9 @@ type WithAffected<T> = T & { affectedCostChecks: AffectedCostCheck[] };
 
 /** Danh sách kèm tổng cột "Tổng tiền vốn" của CẢ bộ lọc (server cộng), không phải của trang đang xem. */
 export type StockImportListResult = PagedResult<StockImport> & {
-  sumCostAmount?: number;
-  sumCostAmountVat?: number;
+  /** null khi người xem không có quyền "Giá theo NCC". */
+  sumCostAmount?: number | null;
+  sumCostAmountVat?: number | null;
   sumExportAmount?: number;
 };
 

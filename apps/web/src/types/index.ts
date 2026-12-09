@@ -151,7 +151,8 @@ export interface ProductSupplierPrice {
   product: Product;
   supplierId: string;
   supplier: Supplier;
-  importPrice: string | number;
+  /** null khi người xem không có quyền "Giá theo NCC" (server tự xoá). */
+  importPrice: string | number | null;
   exportPrice: string | number;
   /** Đơn vị gọi NCC (vd Thùng) khi khác đơn vị chính của hàng hoá — null nghĩa là gọi theo đơn vị chính. */
   purchaseUnitId?: string | null;
@@ -217,8 +218,9 @@ export interface StockImportLine {
   productId: string;
   product: Product;
   quantity: string | number;
-  costPrice: string | number;
-  costAmount: string | number;
+  /** GIÁ NHẬP — server trả null khi người xem không có quyền "Giá theo NCC" (SUPPLIER_PRICES.VIEW). */
+  costPrice: string | number | null;
+  costAmount: string | number | null;
   /** VAT% chốt vào dòng lúc lập phiếu (8 = 8%). null = không VAT. */
   vatPercent?: string | number | null;
   note?: string | null;
@@ -330,8 +332,9 @@ export interface PurchaseSummaryRow {
   finalBaseQty: number;
   roundedUpToPack: boolean;
   raisedToMinimum: boolean;
-  importPrice: number;
-  amount: number;
+  /** null khi người xem không có quyền "Giá theo NCC". */
+  importPrice: number | null;
+  amount: number | null;
 }
 
 
