@@ -18,7 +18,7 @@ import { formatDateOnly, toDateInput, todayForDateInput } from "@/lib/dateRange"
 import { formatNumber } from "@/lib/format";
 import type { AffectedCostCheck, Product } from "@/types";
 import { Trash2 } from "lucide-react";
-import Link from "next/link";
+import { BackToListLink } from "@/components/ui/BackToListLink";
 import { useMemo, useState } from "react";
 
 interface RecipeRow {
@@ -165,9 +165,9 @@ export function FinishedGoodRecipeClient({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/catalog/finished-goods" className="self-start text-sm text-indigo-600 hover:underline">
+        <BackToListLink href="/catalog/finished-goods" className="self-start text-sm text-indigo-600 hover:underline">
           ← Đồ thành phẩm
-        </Link>
+        </BackToListLink>
         <h1 className="mt-2 text-xl font-semibold text-slate-800">Công thức: {finishedGoodItem?.name ?? "..."}</h1>
         <p className="text-sm text-slate-500">
           Khai báo nguyên liệu và định lượng cần để làm ra 1 đơn vị ({finishedGoodItem?.unit?.name ?? "-"}). Định lượng nhập

@@ -5,7 +5,6 @@ import { SimpleCodeNameExcelActions } from "@/components/catalog/SimpleCodeNameE
 import { useProductGroups } from "@/hooks/useCatalog";
 import type { ProductGroup } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
 
 const columns: ColumnDef<ProductGroup>[] = [
   { header: "Mã nhóm", accessorKey: "code" },
@@ -14,7 +13,6 @@ const columns: ColumnDef<ProductGroup>[] = [
 
 export default function ProductGroupsPage() {
   const { data: productGroups = [] } = useProductGroups();
-  const [search, setSearch] = useState("");
 
   return (
     <CatalogPage<ProductGroup>
@@ -28,9 +26,7 @@ export default function ProductGroupsPage() {
         { name: "code", label: "Mã nhóm", required: true },
         { name: "name", label: "Tên nhóm", required: true },
       ]}
-      search={search}
-      onSearchChange={setSearch}
-      headerExtra={
+      headerExtra={({ search }) => (
         <SimpleCodeNameExcelActions
           entityLabel="nhóm hàng hoá"
           codeLabel="Mã nhóm"
@@ -41,7 +37,7 @@ export default function ProductGroupsPage() {
           fileBaseName="nhom-hang-hoa"
           search={search}
         />
-      }
+      )}
     />
   );
 }

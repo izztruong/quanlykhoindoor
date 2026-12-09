@@ -6,7 +6,7 @@ import { useProductGroups, useUnits } from "@/hooks/useCatalog";
 import { PRODUCT_TYPE_OPTIONS, formatCurrency, labels } from "@/lib/format";
 import type { Product } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 const columns: ColumnDef<Product>[] = [
   { header: "Mã hàng hoá", accessorKey: "code" },
@@ -35,7 +35,6 @@ const columns: ColumnDef<Product>[] = [
 export default function ProductsPage() {
   const { data: units = [] } = useUnits();
   const { data: productGroups = [] } = useProductGroups();
-  const [search, setSearch] = useState("");
 
   const fields = useMemo(
     () => [
@@ -126,9 +125,7 @@ export default function ProductsPage() {
       columns={columns}
       fields={fields}
       filters={filters}
-      search={search}
-      onSearchChange={setSearch}
-      headerExtra={<ProductExcelImport search={search} />}
+      headerExtra={({ search }) => <ProductExcelImport search={search} />}
     />
   );
 }

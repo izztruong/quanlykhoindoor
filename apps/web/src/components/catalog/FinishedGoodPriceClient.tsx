@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api-client";
 import { formatDateOnly, toDateInput, todayForDateInput } from "@/lib/dateRange";
 import { formatCurrency } from "@/lib/format";
 import type { AffectedCostCheck } from "@/types";
-import Link from "next/link";
+import { BackToListLink } from "@/components/ui/BackToListLink";
 import { useState } from "react";
 
 /**
@@ -85,9 +85,9 @@ export function FinishedGoodPriceClient({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/catalog/finished-goods" className="self-start text-sm text-indigo-600 hover:underline">
+        <BackToListLink href="/catalog/finished-goods" className="self-start text-sm text-indigo-600 hover:underline">
           ← Đồ thành phẩm
-        </Link>
+        </BackToListLink>
         <h1 className="mt-2 text-xl font-semibold text-slate-800">Giá bán theo thời gian: {finishedGoodItem?.name ?? "..."}</h1>
         <p className="text-sm text-slate-500">
           Doanh thu trong phiếu Check Cost được tính theo giá có hiệu lực tại <strong>từng ngày bán</strong>, nên đổi giá giữa

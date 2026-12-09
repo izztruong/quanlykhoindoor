@@ -6,7 +6,6 @@ import { useSuppliers } from "@/hooks/useCatalog";
 import { useUserOptions } from "@/hooks/useUsers";
 import type { Supplier } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
 
 const columns: ColumnDef<Supplier>[] = [
   { header: "Mã NCC", accessorKey: "code" },
@@ -18,7 +17,6 @@ const columns: ColumnDef<Supplier>[] = [
 
 export default function SuppliersPage() {
   const { data: suppliers = [] } = useSuppliers();
-  const [search, setSearch] = useState("");
   const { data: bakeries = [] } = useUserOptions({ scope: "bakery" });
 
   return (
@@ -43,9 +41,7 @@ export default function SuppliersPage() {
           options: bakeries.map((b) => ({ value: b.id, label: b.name })),
         },
       ]}
-      search={search}
-      onSearchChange={setSearch}
-      headerExtra={<SupplierExcelImport items={suppliers} search={search} />}
+      headerExtra={({ search }) => <SupplierExcelImport items={suppliers} search={search} />}
     />
   );
 }

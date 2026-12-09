@@ -5,7 +5,6 @@ import { SimpleCodeNameExcelActions } from "@/components/catalog/SimpleCodeNameE
 import { useUnits } from "@/hooks/useCatalog";
 import type { Unit } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
 
 const columns: ColumnDef<Unit>[] = [
   { header: "Mã đơn vị", accessorKey: "code" },
@@ -14,7 +13,6 @@ const columns: ColumnDef<Unit>[] = [
 
 export default function UnitsPage() {
   const { data: units = [] } = useUnits();
-  const [search, setSearch] = useState("");
 
   return (
     <CatalogPage<Unit>
@@ -28,9 +26,7 @@ export default function UnitsPage() {
         { name: "code", label: "Mã đơn vị", required: true },
         { name: "name", label: "Tên đơn vị", required: true },
       ]}
-      search={search}
-      onSearchChange={setSearch}
-      headerExtra={
+      headerExtra={({ search }) => (
         <SimpleCodeNameExcelActions
           entityLabel="đơn vị tính"
           codeLabel="Mã đơn vị"
@@ -41,7 +37,7 @@ export default function UnitsPage() {
           fileBaseName="don-vi-tinh"
           search={search}
         />
-      }
+      )}
     />
   );
 }

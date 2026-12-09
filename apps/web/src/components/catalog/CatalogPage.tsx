@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { parsePage, parsePageSize, useListUrlState } from "@/hooks/useListUrlState";
 import { api, ApiError } from "@/lib/api-client";
 import { useCan } from "@/lib/permissions";
 import type { PagedResult } from "@/types";
@@ -47,15 +48,11 @@ interface CatalogPageProps<T extends { id: string }> {
   columns: ColumnDef<T>[];
   fields: CatalogFieldConfig[];
   toFormValues?: (item: T) => Record<string, string>;
-  /** Extra header buttons rendered next to "Thêm mới" (e.g. bulk Excel import). */
-  headerExtra?: React.ReactNode;
   /**
-   * Controlled search text — pass this + onSearchChange when a sibling (e.g.
-   * an Excel export action) needs to know the current filter too. Falls back
-   * to internal state when omitted.
+   * Nút thêm ở header cạnh "Thêm mới" (vd nhập/xuất Excel). Truyền dạng hàm khi nút cần biết ô tìm hiện
+   * tại (xuất Excel theo ô tìm) — ô tìm do CatalogPage giữ trên URL, trang không giữ bản riêng.
    */
-  search?: string;
-  onSearchChange?: (value: string) => void;
+  headerExtra?: React.ReactNode | ((state: { search: string }) => React.ReactNode);
   /** Exact-match dropdown filters (e.g. lọc theo nhóm, theo loại) rendered next to search. */
   filters?: CatalogFilterConfig[];
 }
@@ -89,8 +86,6 @@ export function CatalogPage<T extends { id: string }>({
   fields,
   toFormValues,
   headerExtra,
-  search: controlledSearch,
-  onSearchChange,
   filters,
 }: CatalogPageProps<T>) {
   const queryClient = useQueryClient();
@@ -98,12 +93,21 @@ export function CatalogPage<T extends { id: string }>({
   const canAdd = can(resource, "ADD");
   const canEdit = can(resource, "EDIT");
   const canDelete = can(resource, "DELETE");
-  const [internalSearch, setInternalSearch] = useState("");
-  const search = controlledSearch ?? internalSearch;
-  const setSearch = onSearchChange ?? setInternalSearch;
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  // Trang, số dòng, ô tìm, bộ lọc giữ trên URL (useListUrlState) để mở "Khai báo công thức" / "Lịch sử
+  // giá bán"… rồi quay lại vẫn đúng chỗ cũ, không về trang 1.
+  const listDefaults: Record<string, string> = {
+    ...Object.fromEntries((filters ?? []).map((f) => [f.name, ""])),
+    q: "",
+    page: "1",
+    pageSize: "20",
+  };
+  const { values, update } = useListUrlState(listDefaults);
+  const page = parsePage(values.page);
+  const pageSize = parsePageSize(values.pageSize);
+  const filterValues = Object.fromEntries((filters ?? []).map((f) => [f.name, values[f.name] ?? ""]));
+  // Ô tìm gõ vào state cục bộ (khởi tạo từ URL) rồi mới chép lên URL: URL đồng bộ qua transition của
+  // router, buộc thẳng ô input vào đó thì gõ nhanh dễ bị nhảy con trỏ.
+  const [search, setSearch] = useState(values.q);
   const [modalItem, setModalItem] = useState<T | "new" | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -213,7 +217,7 @@ export function CatalogPage<T extends { id: string }>({
           <p className="text-sm text-slate-500">{description}</p>
         </div>
         <div className="flex items-center gap-2">
-          {headerExtra}
+          {typeof headerExtra === "function" ? headerExtra({ search }) : headerExtra}
           {canAdd && (
             <Button onClick={openCreate}>
               <Plus size={16} />
@@ -232,7 +236,7 @@ export function CatalogPage<T extends { id: string }>({
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setPage(1);
+                update({ q: e.target.value, page: "1" });
               }}
               className="w-64"
             />
@@ -244,8 +248,7 @@ export function CatalogPage<T extends { id: string }>({
                 className="w-52"
                 value={filterValues[filter.name] ?? ""}
                 onChange={(e) => {
-                  setFilterValues((prev) => ({ ...prev, [filter.name]: e.target.value }));
-                  setPage(1);
+                  update({ [filter.name]: e.target.value, page: "1" });
                 }}
               >
                 <option value="">Tất cả {filter.label.toLowerCase()}</option>
@@ -270,11 +273,8 @@ export function CatalogPage<T extends { id: string }>({
             page={page}
             pageSize={pageSize}
             total={data?.total ?? 0}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
+            onPageChange={(p) => update({ page: String(p) })}
+            onPageSizeChange={(size) => update({ pageSize: String(size), page: "1" })}
           />
         </CardBody>
       </Card>

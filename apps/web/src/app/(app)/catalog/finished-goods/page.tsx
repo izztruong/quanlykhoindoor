@@ -9,7 +9,7 @@ import { useCan } from "@/lib/permissions";
 import type { FinishedGoodItem } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 /** "Chung · Riêng: Xuân La, Vũ Ngọc Phan" — phạm vi công thức đang có của món. */
 function recipeScopeLabel(item: FinishedGoodItem, shopNameById: Map<string, string>): string {
@@ -69,7 +69,6 @@ const baseColumns: ColumnDef<FinishedGoodItem>[] = [
 export default function FinishedGoodItemsPage() {
   const { data: units = [] } = useUnits();
   const { data: finishedGoodItems = [] } = useFinishedGoodItems();
-  const [search, setSearch] = useState("");
   // Ô lọc quán chỉ có nghĩa với người xem được mọi quán. Scope "shop" gồm cả Tiệm bánh — đúng, vì tiệm
   // bánh cũng có công thức riêng.
   const { scopeAll } = useCan();
@@ -155,9 +154,7 @@ export default function FinishedGoodItemsPage() {
       columns={columns}
       fields={fields}
       filters={filters}
-      search={search}
-      onSearchChange={setSearch}
-      headerExtra={<FinishedGoodItemExcelImport items={finishedGoodItems} search={search} />}
+      headerExtra={({ search }) => <FinishedGoodItemExcelImport items={finishedGoodItems} search={search} />}
     />
   );
 }
