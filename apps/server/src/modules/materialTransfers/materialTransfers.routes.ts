@@ -78,7 +78,14 @@ async function assertPreparedItemsOnly(finishedGoodItemIds: string[]): Promise<v
 materialTransfersRouter.get("/", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
   const { from, to } = parseDateRange(req);
   const { skip, take, page, pageSize } = parsePagination(req, 20);
-  const where = { transferAt: from || to ? { gte: from, lte: to } : undefined, OR: transferScope(req.user) };
+  const { fromUserId, toUserId } = req.query as Record<string, string | undefined>;
+  // Lọc quán gửi / quán nhận AND với phạm vi (`OR: transferScope`), nên quán không thể lọc ra phiếu giữa hai quán khác.
+  const where = {
+    transferAt: from || to ? { gte: from, lte: to } : undefined,
+    fromUserId: fromUserId || undefined,
+    toUserId: toUserId || undefined,
+    OR: transferScope(req.user),
+  };
 
   const [items, total] = await Promise.all([
     prisma.materialTransfer.findMany({ where, orderBy: { transferAt: "desc" }, skip, take, include: listInclude }),

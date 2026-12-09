@@ -6,7 +6,9 @@ import { Pagination } from "@/components/data-table/Pagination";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { useMaterialTransferList } from "@/hooks/useMaterialTransfers";
+import { useUserOptions } from "@/hooks/useUsers";
 import { clampDateRange } from "@/lib/dateRange";
 import { formatDateTime } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
@@ -21,15 +23,24 @@ export default function MaterialTransfersPage() {
   const { canOpen } = useCan();
   // Bộ lọc ĐÃ áp + trang nằm trên URL (hooks/useListUrlState) để mở chi tiết rồi quay lại vẫn giữ;
   // ô nháp `filter` chỉ là state tạm, khởi tạo từ chính bộ lọc trên URL.
-  const { values: listState, update } = useListUrlState({ ...{ from: "", to: "" }, page: "1", pageSize: "20" });
+  const { values: listState, update } = useListUrlState({
+    ...{ from: "", to: "", fromUserId: "", toUserId: "" },
+    page: "1",
+    pageSize: "20",
+  });
   const { page: pageParam, pageSize: pageSizeParam, ...appliedFilter } = listState;
   const page = parsePage(pageParam);
   const pageSize = parsePageSize(pageSizeParam);
   const setPage = (p: number) => update({ page: String(p) });
   const [filter, setFilter] = useState(appliedFilter);
+  // Danh sách quán cho hai ô lọc. Quán không có phạm vi ALL vẫn thấy đủ tên quán, nhưng server chỉ trả
+  // phiếu có chính nó ở một đầu — lọc chỉ thu hẹp trong phạm vi đó.
+  const { data: shops = [] } = useUserOptions();
   const { data, isLoading } = useMaterialTransferList({
     from: appliedFilter.from || undefined,
     to: appliedFilter.to || undefined,
+    fromUserId: appliedFilter.fromUserId || undefined,
+    toUserId: appliedFilter.toUserId || undefined,
     page,
     pageSize,
   });
@@ -81,12 +92,34 @@ export default function MaterialTransfersPage() {
             <Input
               type="date"
               value={filter.from}
-              onChange={(e) => setFilter((f) => clampDateRange(e.target.value, f.to, "from"))}
+              onChange={(e) => setFilter((f) => ({ ...f, ...clampDateRange(e.target.value, f.to, "from") }))}
             />
           </div>
           <div className="w-44">
             <label className="mb-1 block text-xs font-medium text-slate-500">Đến ngày</label>
-            <Input type="date" value={filter.to} onChange={(e) => setFilter((f) => clampDateRange(f.from, e.target.value, "to"))} />
+            <Input type="date" value={filter.to} onChange={(e) => setFilter((f) => ({ ...f, ...clampDateRange(f.from, e.target.value, "to") }))} />
+          </div>
+          <div className="w-52">
+            <label className="mb-1 block text-xs font-medium text-slate-500">Quán gửi</label>
+            <Select value={filter.fromUserId} onChange={(e) => setFilter((f) => ({ ...f, fromUserId: e.target.value }))}>
+              <option value="">Tất cả</option>
+              {shops.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="w-52">
+            <label className="mb-1 block text-xs font-medium text-slate-500">Quán nhận</label>
+            <Select value={filter.toUserId} onChange={(e) => setFilter((f) => ({ ...f, toUserId: e.target.value }))}>
+              <option value="">Tất cả</option>
+              {shops.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
           </div>
           <Button
             variant="secondary"

@@ -47,6 +47,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Phiếu điều chuyển: lọc theo quán gửi và quán nhận (hai ô riêng) — trên `dev`, CHƯA lên staging/main, chỉ web
+Server nhận `fromUserId` / `toUserId` ở `GET /material-transfers`, AND với phạm vi quán. Đã curl trên `kho_dev_copy` khớp SQL; CHƯA bấm thử.
+
 ### Nút Xoá cho phiếu kiểm kê quán + phiếu điều chuyển (web + app) — trên `dev`, CHƯA lên staging/main, CHƯA OTA
 Quyền mới `STOCK_CHECKS.DELETE` / `MATERIAL_TRANSFERS.DELETE`: vai trò cũ không tự có, phải tick thêm (admin hệ thống xoá được ngay).
 Đã curl trên `kho_db`: xoá phiếu kiểm thường 200; phiếu làm mốc Check Cost 409 nêu mã; xoá điều chuyển trả Check Cost của cả hai quán; thiếu quyền 403. CHƯA bấm thử web/app.

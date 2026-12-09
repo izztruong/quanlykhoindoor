@@ -26,7 +26,9 @@ export interface MaterialTransferFinishedItemInput {
   note?: string;
 }
 
-export function useMaterialTransferList(filter: { from?: string; to?: string; page?: number; pageSize?: number } = {}) {
+export function useMaterialTransferList(
+  filter: { from?: string; to?: string; fromUserId?: string; toUserId?: string; page?: number; pageSize?: number } = {},
+) {
   return useQuery({
     queryKey: ["material-transfers", filter],
     queryFn: () => api.get<PagedResult<MaterialTransfer>>("/material-transfers", { ...filter, pageSize: filter.pageSize ?? 20 }),
