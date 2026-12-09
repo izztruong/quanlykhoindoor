@@ -47,15 +47,17 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Chi tiết phiếu kiểm kê: tách bảng nguyên liệu theo loại hàng hoá, mỗi bảng một dòng tổng tiền — CHƯA lên `staging`/`main`, chỉ web
-Thêm khối "Tổng tiền theo loại" + tổng cả phiếu ở cột phải. Excel xuất giữ nguyên (cùng bố cục mẫu nhập).
-Đã bấm thử headless trên `kho_dev_copy`.
+### Xuất Excel chi tiết phiếu kiểm kê: mỗi bảng một sheet (Tổng hợp, từng loại, Đồ thành phẩm), ô tiền có phân cách nghìn — CHƯA lên `staging`/`main`, chỉ web
+File này không còn nhập lại được ở form (mẫu nhập là file riêng ở form). Đã tải thử headless + đọc lại file trên `kho_dev_copy`.
 
-### Giá nhập chỉ cho quyền "Giá theo NCC"; phiếu nhập chỉ cần số lượng (trống giá → giá NCC → 0) — CHƯA lên `staging`/`main`
+### Chi tiết phiếu kiểm kê: tách bảng nguyên liệu theo loại hàng hoá, mỗi bảng một dòng tổng tiền — ĐÃ lên `staging` + `main` (09/12), chỉ web
+Thêm khối "Tổng tiền theo loại" + tổng cả phiếu ở cột phải. Đã bấm thử headless trên `kho_dev_copy`.
+
+### Giá nhập chỉ cho quyền "Giá theo NCC"; phiếu nhập chỉ cần số lượng (trống giá → giá NCC → 0) — ĐÃ lên `staging` + `main` (09/12), CHƯA OTA
 Áp ở phiếu nhập kho (danh sách, chi tiết, form, Excel, app), bảng giá NCC, Tổng hợp đặt NCC; KHÔNG áp ở Invoice và Order bánh.
 Đã thử: 22 ca curl + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
 
-### Phiếu điều chuyển: quán gửi lập → quán nhận xác nhận SL → hoàn thành — CHƯA lên `staging`/`main`, CÓ MIGRATION
+### Phiếu điều chuyển: quán gửi lập → quán nhận xác nhận SL → hoàn thành — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, CHƯA OTA
 Phiếu cũ thành "Hoàn thành", SL nhận = SL gửi (Check Cost cũ tính lại ra đúng như code cũ). Web + app + thông báo đẩy 2 loại + MCP.
 Đã thử: migrate deploy DB trắng + drift rỗng; 24 ca curl + lọc nguồn Check Cost + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
 **Sau deploy phải tick cho vai trò Quán**: Phiếu điều chuyển → Thêm, Cập nhật, Xoá, Xác nhận nhận hàng (hiện chỉ có Xem).

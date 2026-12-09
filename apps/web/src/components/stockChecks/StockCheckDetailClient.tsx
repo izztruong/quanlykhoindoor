@@ -6,31 +6,36 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { rememberedListUrl } from "@/hooks/useListUrlState";
 import { useDeleteStockCheck, useStockCheck } from "@/hooks/useStockChecks";
 import { ApiError } from "@/lib/api-client";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { writeWorkbook, type SheetSpec } from "@/lib/excelExport";
 import { formatCurrency, formatDateTime, formatNumber, labels, PRODUCT_TYPE_OPTIONS } from "@/lib/format";
 import { useCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { Download, Pencil, Trash2 } from "lucide-react";
-import ExcelJS from "exceljs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { StockCheckItemRow } from "@/types";
 
-const TEMPLATE_HEADER = [
-  "Tên NL",
-  "Đơn vị",
-  "SL chẵn",
-  "Giá chẵn",
-  "T.tiền chẵn",
-  "SL lẻ (theo đơn vị công thức)",
-  "Giá lẻ",
-  "T.tiền lẻ",
-  "Tên đồ thành phẩm",
-  "Đơn vị kiểm",
-  "Số lượng",
-  "Giá",
-  "Thành tiền",
-];
+const MATERIAL_SHEET_HEADER = ["Tên NL", "Đơn vị", "SL chẵn", "Giá chẵn", "T.tiền chẵn", "SL lẻ", "Giá lẻ", "T.tiền lẻ", "Ghi chú"];
+const MATERIAL_SHEET_MONEY_COLUMNS = [3, 4, 6, 7];
+const FINISHED_SHEET_HEADER = ["Tên đồ thành phẩm", "Đơn vị kiểm", "Số lượng", "Giá", "Thành tiền", "Ghi chú"];
+const FINISHED_SHEET_MONEY_COLUMNS = [3, 4];
+
+/** API trả Decimal dạng chuỗi — ghi chuỗi vào Excel là ô chữ, không cộng/định dạng được. */
+function toCellNumber(value?: string | number | null): number | "" {
+  if (value == null || value === "") return "";
+  const n = Number(value);
+  return Number.isFinite(n) ? n : "";
+}
+
+/** Tổng cộng dồn số lẻ (giá lẻ 162,5đ) ra sai số dấu phẩy động kiểu 61692664.39999999 — làm tròn về xu. */
+function money(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** Tên sheet Excel tối đa 31 ký tự và cấm `:  / ? * [ ]`. */
+function sheetName(name: string): string {
+  return name.replace(/[:\\/?*[\]]/g, " ").slice(0, 31);
+}
 
 /** Thành tiền = SL × đơn giá; thiếu vế nào thì coi như 0 (phiếu cũ chưa có giá). */
 function lineAmount(quantity?: string | number | null, price?: string | number | null): number {
@@ -150,46 +155,66 @@ export function StockCheckDetailClient({ id }: { id: string }) {
   const materialTotal = materialGroups.reduce((sum, g) => sum + g.total, 0);
   const finishedTotal = (check.finishedItems ?? []).reduce((sum, item) => sum + lineAmount(item.quantity, item.price), 0);
 
+  /** Mỗi bảng trên trang thành một sheet (Tổng hợp, từng loại hàng hoá, Đồ thành phẩm), cuối sheet có dòng tổng. */
   async function exportData() {
     if (!check) return;
-    const items = check.items ?? [];
     const finishedItems = check.finishedItems ?? [];
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("Kiểm kê");
-    sheet.columns = TEMPLATE_HEADER.map((header) => ({ header, width: 22 }));
-    sheet.getRow(1).font = { bold: true };
-    const rowCount = Math.max(items.length, finishedItems.length);
-    for (let i = 0; i < rowCount; i++) {
-      const m = items[i];
-      const f = finishedItems[i];
-      sheet.addRow(
-        sanitizeExcelRow([
-          m?.product.name ?? "",
-          m?.product.unit?.name ?? "",
-          m?.wholeQuantity ?? "",
-          m?.wholePrice ?? "",
-          m ? lineAmount(m.wholeQuantity, m.wholePrice) : "",
-          m?.looseQuantity ?? "",
-          m?.loosePrice ?? "",
-          m ? lineAmount(m.looseQuantity, m.loosePrice) : "",
-          f?.finishedGoodItem.name ?? "",
-          f?.finishedGoodItem.unit?.name ?? "",
-          f?.quantity ?? "",
-          f?.price ?? "",
-          f ? lineAmount(f.quantity, f.price) : "",
-        ]),
-      );
-    }
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `phieu-kiem-ke-${check.code}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    const sheets: SheetSpec[] = [
+      {
+        name: "Tổng hợp",
+        header: ["Loại", "Số dòng", "Tổng tiền"],
+        widths: [30, 12, 20],
+        rows: [
+          ...materialGroups.map((g) => [g.label, g.items.length, money(g.total)]),
+          ["Đồ thành phẩm", finishedItems.length, money(finishedTotal)],
+          ["Tổng cả phiếu", null, money(materialTotal + finishedTotal)],
+        ],
+        boldLastRow: true,
+        moneyColumns: [2],
+      },
+      ...materialGroups.map(
+        (g): SheetSpec => ({
+          name: sheetName(g.label),
+          header: MATERIAL_SHEET_HEADER,
+          widths: [32, 10, 10, 14, 16, 10, 14, 16, 24],
+          rows: [
+            ...g.items.map((m) => [
+              m.product.name,
+              m.product.unit?.name ?? "",
+              toCellNumber(m.wholeQuantity),
+              toCellNumber(m.wholePrice),
+              money(lineAmount(m.wholeQuantity, m.wholePrice)),
+              toCellNumber(m.looseQuantity),
+              toCellNumber(m.loosePrice),
+              money(lineAmount(m.looseQuantity, m.loosePrice)),
+              m.note ?? "",
+            ]),
+            [`Tổng tiền ${g.label.toLowerCase()} (chẵn + lẻ)`, null, null, null, null, null, null, money(g.total), null],
+          ],
+          boldLastRow: true,
+          moneyColumns: MATERIAL_SHEET_MONEY_COLUMNS,
+        }),
+      ),
+      {
+        name: "Đồ thành phẩm",
+        header: FINISHED_SHEET_HEADER,
+        widths: [32, 12, 10, 14, 16, 24],
+        rows: [
+          ...finishedItems.map((f) => [
+            f.finishedGoodItem.name,
+            f.finishedGoodItem.unit?.name ?? "",
+            toCellNumber(f.quantity),
+            toCellNumber(f.price),
+            money(lineAmount(f.quantity, f.price)),
+            f.note ?? "",
+          ]),
+          ["Tổng tiền đồ thành phẩm", null, null, null, money(finishedTotal), null],
+        ],
+        boldLastRow: true,
+        moneyColumns: FINISHED_SHEET_MONEY_COLUMNS,
+      },
+    ];
+    await writeWorkbook(sheets, `phieu-kiem-ke-${check.code}.xlsx`);
   }
 
   return (

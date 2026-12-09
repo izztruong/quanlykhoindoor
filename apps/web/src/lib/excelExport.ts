@@ -44,6 +44,17 @@ export interface SheetSpec {
   rows: (string | number | null | undefined)[][];
   /** In đậm dòng cuối — cho hàng "Tổng". */
   boldLastRow?: boolean;
+  /** Chỉ số cột (từ 0) chứa tiền: ô số được gắn định dạng có phân cách nghìn (xem `moneyFormat`). */
+  moneyColumns?: number[];
+}
+
+/**
+ * Định dạng ô tiền. Ký tự phân cách do LOCALE của Excel quyết định chứ không do file: máy vi-VN hiện
+ * `1.234.567` (chấm = nghìn), máy en-US hiện `1,234,567` — file không ép được dấu nào. Số lẻ (giá lẻ
+ * 162,5đ) mới có phần thập phân; dùng chung `#,##0.##` thì số chẵn bị dính dấu thập phân thừa ở cuối.
+ */
+export function moneyFormat(value: number): string {
+  return Number.isInteger(value) ? "#,##0" : "#,##0.##";
 }
 
 /**
@@ -59,7 +70,13 @@ export async function writeWorkbook(sheets: SheetSpec[], filename: string): Prom
     const sheet = workbook.addWorksheet(spec.name);
     sheet.columns = spec.header.map((header, index) => ({ header, width: spec.widths?.[index] ?? 20 }));
     sheet.getRow(1).font = { bold: true };
-    for (const row of spec.rows) sheet.addRow(sanitizeExcelRow(row));
+    for (const row of spec.rows) {
+      const excelRow = sheet.addRow(sanitizeExcelRow(row));
+      for (const col of spec.moneyColumns ?? []) {
+        const value = row[col];
+        if (typeof value === "number") excelRow.getCell(col + 1).numFmt = moneyFormat(value);
+      }
+    }
     if (spec.boldLastRow && spec.rows.length > 0) sheet.lastRow!.font = { bold: true };
   }
 
