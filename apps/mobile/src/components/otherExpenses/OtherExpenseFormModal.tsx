@@ -16,7 +16,7 @@ import {
   useUploadOtherExpenseImages,
 } from "@/hooks/useOtherExpenses";
 import { captureReceiptPhoto, pickReceiptPhotos, type CompressedImage } from "@/lib/imagePicker";
-import { formatCurrency } from "@/lib/format";
+import { OTHER_EXPENSE_CATEGORY_OPTIONS, formatCurrency } from "@/lib/format";
 import { colors, fontSize, radius, spacing } from "@/lib/theme";
 import type { OtherExpense } from "@/types";
 
@@ -52,6 +52,8 @@ export function OtherExpenseFormModal({ visible, onClose, existing }: OtherExpen
 
   const [spentAt, setSpentAt] = useState(() => (existing ? new Date(existing.spentAt) : new Date()));
   const [shopId, setShopId] = useState(existing?.shop?.id ?? "");
+  // Thêm mới để trống để người nhập phải chọn thật — mặc định "Khác" thì ai cũng để nguyên.
+  const [category, setCategory] = useState(existing?.category ?? "");
   const [content, setContent] = useState(existing?.content ?? "");
   const [unit, setUnit] = useState(existing?.unit ?? "");
   const [quantity, setQuantity] = useState(existing ? String(Number(existing.quantity)) : "1");
@@ -84,6 +86,7 @@ export function OtherExpenseFormModal({ visible, onClose, existing }: OtherExpen
 
   function validate(): string | null {
     if (!effectiveShopId) return "Chọn quán chi";
+    if (!category) return "Chọn loại chi";
     if (!content.trim()) return "Nhập nội dung chi";
     if (!(Number(quantity) > 0)) return "Số lượng phải lớn hơn 0";
     if (Number(unitPrice) < 0 || unitPrice === "") return "Nhập đơn giá";
@@ -101,6 +104,7 @@ export function OtherExpenseFormModal({ visible, onClose, existing }: OtherExpen
     const payload = {
       spentAt: toDateOnly(spentAt),
       shopId: effectiveShopId,
+      category,
       content: content.trim(),
       unit: unit.trim() || undefined,
       quantity: Number(quantity),
@@ -141,6 +145,14 @@ export function OtherExpenseFormModal({ visible, onClose, existing }: OtherExpen
           onChange={setShopId}
           disabled={Boolean(myShop)}
           options={shops.map((shop) => ({ value: shop.id, label: shop.name, sublabel: shop.email }))}
+        />
+        <Select
+          label="Loại chi"
+          required
+          placeholder="Chọn loại chi"
+          value={category}
+          onChange={setCategory}
+          options={OTHER_EXPENSE_CATEGORY_OPTIONS}
         />
         <Input label="Nội dung chi" required value={content} onChangeText={setContent} />
         <Input label="Đơn vị" value={unit} onChangeText={setUnit} placeholder="Kg, Thùng, Lần..." />

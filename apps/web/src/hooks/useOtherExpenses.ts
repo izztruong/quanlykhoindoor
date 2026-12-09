@@ -7,6 +7,8 @@ export interface OtherExpenseInput {
   spentAt: string;
   /** Id tài khoản quán. Bắt buộc ở mọi đường ghi, server kiểm lại đúng là vai trò "là quán". */
   shopId: string;
+  /** Mã loại chi (OTHER_EXPENSE_CATEGORY_OPTIONS). Form luôn gửi; server để optional chỉ vì app cũ. */
+  category: string;
   content: string;
   unit?: string;
   quantity: number;
@@ -23,6 +25,7 @@ export interface OtherExpenseFilter {
   search?: string;
   /** Lọc theo quán chi. Khác phạm vi dữ liệu — phạm vi vẫn do server ép theo người tạo. */
   shopId?: string;
+  category?: string;
   page?: number;
   pageSize?: number;
 }

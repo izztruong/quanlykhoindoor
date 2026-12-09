@@ -831,6 +831,20 @@ model ShiftExpenseImage {
   @@index([shiftExpenseId])
 }
 
+// Loại khoản chi ngoài — danh sách CỐ ĐỊNH theo yêu cầu người dùng (thêm loại = sửa enum + migration).
+// Nhãn hiển thị ở lib/format.ts của web và mobile.
+enum OtherExpenseCategory {
+  MAT_BANG
+  DIEN_NUOC_INTERNET
+  NVL_BANH_NGOT
+  NVL_TRA
+  NVL_DAV
+  NVL_NHA_HANG
+  DAU_TU
+  MARKETING
+  KHAC
+}
+
 // Sổ "Chi ngoài": cùng hình dạng dòng sổ như ShiftExpense nhưng là sổ RIÊNG, không phải một loại
 // chi của nó — chi ngoài không gắn với ca nào, không có loại NVL/Khác và không có bước đánh dấu
 // "đã chi" nên không bao giờ bị khoá. Tách bảng thay vì thêm cột phân biệt: gộp lại thì mọi truy
@@ -846,6 +860,9 @@ model OtherExpense {
   // mới đều bắt buộc có.
   shopId      String?
   shop        User?    @relation("OtherExpenseShop", fields: [shopId], references: [id])
+  // Loại chi. Form web/app và file Excel bắt buộc chọn; server vẫn nhận payload thiếu (app cũ chưa có
+  // ô này) — tạo mới thì rơi về KHAC, sửa thì giữ nguyên. Dòng có từ trước cột này đều thành KHAC.
+  category    OtherExpenseCategory @default(KHAC)
   content     String
   unit        String?
   quantity    Decimal  @db.Decimal(18, 3)
@@ -864,6 +881,7 @@ model OtherExpense {
 
   @@index([createdById, spentAt])
   @@index([shopId, spentAt])
+  @@index([category, spentAt])
 }
 
 // Ảnh chứng từ của một khoản chi ngoài. Chỉ lưu KHOÁ object trong R2, không lưu URL — URL phát ra

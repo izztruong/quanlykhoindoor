@@ -10,8 +10,16 @@ import {
 } from "@/hooks/useOtherExpenses";
 import { ApiError, api } from "@/lib/api-client";
 import { exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
-import { formatDateOnly, formatDateTime } from "@/lib/format";
-import { COL, TEMPLATE_HEADER, headerMatchesTemplate, matchShopByName, parseNumber, parseSpentAt } from "@/lib/otherExpenseExcel";
+import { OTHER_EXPENSE_CATEGORY_OPTIONS, formatDateOnly, formatDateTime, labels } from "@/lib/format";
+import {
+  COL,
+  TEMPLATE_HEADER,
+  headerMatchesTemplate,
+  matchCategory,
+  matchShopByName,
+  parseNumber,
+  parseSpentAt,
+} from "@/lib/otherExpenseExcel";
 import { useUserOptions } from "@/hooks/useUsers";
 import type { OtherExpense } from "@/types";
 import ExcelJS from "exceljs";
@@ -59,7 +67,7 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
     sheet.getRow(1).font = { bold: true };
     // Dòng ví dụ điền tên một quán có thật để người dùng biết cột "Quán chi" cần gõ gì.
     const sampleShop = shops[0]?.name ?? "Tên quán";
-    sheet.addRow(sanitizeExcelRow(["01/09/2026", sampleShop, "Sửa máy xay", "lần", 1, 250000, ""]));
+    sheet.addRow(sanitizeExcelRow(["01/09/2026", sampleShop, "Sửa máy xay", "lần", 1, 250000, "", "Khác"]));
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -80,8 +88,8 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
       // Xuất theo bộ lọc đang áp, không phải 20 dòng của trang đang xem.
       const data = await api.get<OtherExpenseListResult>("/other-expenses", { ...filter, page: 1, pageSize: 500 });
 
-      // 7 cột đầu trùng file mẫu để xuất ra rồi nhập ngược lại được; cột thêm phía sau bị phần
-      // nhập bỏ qua vì nó chỉ đọc theo COL.
+      // 8 cột đầu trùng file mẫu (kể cả "Loại chi" ở cột 8) để xuất ra rồi nhập ngược lại được; cột
+      // thêm phía sau bị phần nhập bỏ qua vì nó chỉ đọc theo COL.
       await exportRowsToExcel<OtherExpense>(
         "Chi ngoài",
         [
@@ -92,10 +100,11 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
           { header: "Số lượng", value: (row) => Number(row.quantity), width: 12 },
           { header: "Đơn giá", value: (row) => Number(row.unitPrice), width: 14 },
           { header: "Ghi chú", value: (row) => row.note ?? "", width: 24 },
+          { header: "Loại chi", value: (row) => labels.otherExpenseCategory(row.category), width: 20 },
           { header: "Thành tiền", value: (row) => Number(row.amount), width: 16 },
           ...(scopeAll ? [{ header: "Người tạo", value: (row: OtherExpense) => row.createdBy?.name ?? "", width: 20 }] : []),
           // Cột chỉ để đọc. Cột 1 vẫn phải là "Ngày" đúng như file mẫu dù giao diện đã đổi nhãn
-          // thành "Ngày chi": headerMatchesTemplate so đúng 7 tiêu đề đầu, đổi ở đây là chính file
+          // thành "Ngày chi": headerMatchesTemplate so đúng 8 tiêu đề đầu, đổi ở đây là chính file
           // vừa xuất cũng không nhập ngược lại được.
           { header: "Ngày lập phiếu", value: (row: OtherExpense) => formatDateTime(row.createdAt), width: 18 },
         ],
@@ -149,14 +158,16 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
         const shopText = text(COL.shop);
         const quantityText = text(COL.quantity);
         const unitPriceText = text(COL.unitPrice);
+        const categoryText = text(COL.category);
 
         // Dòng trống hoàn toàn thì bỏ qua, không tính là lỗi.
-        if (!content && !dateText && !shopText && !quantityText && !unitPriceText) return;
+        if (!content && !dateText && !shopText && !quantityText && !unitPriceText && !categoryText) return;
 
         const spentAt = parseSpentAt(raw(COL.spentAt), dateText);
         const shop = matchShopByName(shopText, shops);
         const quantity = parseNumber(raw(COL.quantity), quantityText);
         const unitPrice = parseNumber(raw(COL.unitPrice), unitPriceText);
+        const category = matchCategory(categoryText);
 
         if (!spentAt) errors.push(`Dòng ${rowNumber}: ngày không hợp lệ ("${dateText}")`);
         // Ô trống KHÔNG tự suy ra người đang nhập file: nhập hộ nhiều quán mà sót một dòng thì
@@ -167,7 +178,10 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
         if (!content) errors.push(`Dòng ${rowNumber}: thiếu nội dung chi`);
         if (quantity === null || quantity <= 0) errors.push(`Dòng ${rowNumber}: số lượng không hợp lệ ("${quantityText}")`);
         if (unitPrice === null || unitPrice < 0) errors.push(`Dòng ${rowNumber}: đơn giá không hợp lệ ("${unitPriceText}")`);
+        if (!categoryText) errors.push(`Dòng ${rowNumber}: chưa khai loại chi`);
+        else if (!category) errors.push(`Dòng ${rowNumber}: không có loại chi "${categoryText}"`);
         if (
+          !category ||
           !spentAt ||
           typeof shop === "string" ||
           !content ||
@@ -181,6 +195,7 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
         items.push({
           spentAt,
           shopId: shop.id,
+          category,
           content,
           unit: text(COL.unit) || undefined,
           quantity,
@@ -257,6 +272,11 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
               Ngày ghi dạng 1/9 hoặc 06/09/2026 đều được. Số thập phân dùng dấu phẩy (<strong>0,5</strong>); dấu chấm là
               dấu thập phân kiểu máy, nên <strong>8.000</strong> đọc thành 8 chứ không phải 8000 — gõ tiền thì ghi thẳng
               <strong>8000</strong>.
+            </p>
+            <p className="text-sm text-slate-600">
+              Cột <strong>Loại chi</strong> ghi một trong:{" "}
+              {OTHER_EXPENSE_CATEGORY_OPTIONS.map((opt) => opt.label).join(" · ")} (có dấu hay không dấu đều được). File
+              mẫu cũ chưa có cột này sẽ bị từ chối — tải lại file mẫu.
             </p>
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
               Nhập Excel luôn <strong>thêm dòng mới</strong>, không ghi đè dòng cũ — nhập lại cùng một file sẽ tạo thêm một

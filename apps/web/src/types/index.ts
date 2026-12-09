@@ -726,6 +726,8 @@ export interface OtherExpense {
   spentAt: string;
   /** Quán mà khoản chi thuộc về — khác createdBy (người gõ vào). null ở dòng ghi trước khi có trường này. */
   shop?: { id: string; name: string } | null;
+  /** Mã loại chi — nhãn qua labels.otherExpenseCategory. Khoản ghi trước khi có trường này là KHAC. */
+  category: string;
   content: string;
   unit?: string | null;
   quantity: string | number;

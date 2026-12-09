@@ -14,7 +14,7 @@ import { useUserOptions } from "@/hooks/useUsers";
 import { ApiError } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/auth";
 import { clampDateRange } from "@/lib/dateRange";
-import { formatCurrency, formatDateOnly, formatDateTime, formatNumber } from "@/lib/format";
+import { OTHER_EXPENSE_CATEGORY_OPTIONS, formatCurrency, formatDateOnly, formatDateTime, formatNumber, labels } from "@/lib/format";
 import { can, hasScopeAll } from "@/lib/permissions";
 import type { OtherExpense } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -36,7 +36,7 @@ export default function OtherExpensesPage() {
 
   // Mọi ô lọc đều chờ bấm "Lọc" mới có hiệu lực — hai ô cạnh nhau mà một ô áp ngay, một ô chờ nút
   // thì không đoán được.
-  const emptyFilter = { from: "", to: "", search: "", shopId: "" };
+  const emptyFilter = { from: "", to: "", search: "", shopId: "", category: "" };
   // Bộ lọc ĐÃ áp + trang nằm trên URL (hooks/useListUrlState) để mở chi tiết rồi quay lại vẫn giữ;
   // ô nháp `filter` chỉ là state tạm, khởi tạo từ chính bộ lọc trên URL.
   const { values: listState, update } = useListUrlState({ ...emptyFilter, page: "1", pageSize: "20" });
@@ -54,6 +54,7 @@ export default function OtherExpensesPage() {
     to: appliedFilter.to || undefined,
     search: appliedFilter.search || undefined,
     shopId: appliedFilter.shopId || undefined,
+    category: appliedFilter.category || undefined,
   };
   const { data, isLoading, error: listError } = useOtherExpenses({ ...queryFilter, page, pageSize });
   const deleteExpense = useDeleteOtherExpense();
@@ -79,6 +80,7 @@ export default function OtherExpensesPage() {
         // 17h giờ VN sẽ hiện lùi một ngày nếu đọc theo UTC.
         cell: ({ row }) => <span className="text-slate-500">{formatDateTime(row.original.createdAt)}</span>,
       },
+      { header: "Loại chi", accessorFn: (row) => labels.otherExpenseCategory(row.category), id: "category" },
       { header: "Nội dung chi", accessorKey: "content" },
       { header: "Đơn vị tính", accessorFn: (row) => row.unit ?? "-", id: "unit" },
       {
@@ -206,6 +208,17 @@ export default function OtherExpensesPage() {
               {shops.map((shop) => (
                 <option key={shop.id} value={shop.id}>
                   {shop.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="w-48">
+            <label className="mb-1 block text-xs font-medium text-slate-500">Loại chi</label>
+            <Select value={filter.category} onChange={(e) => setFilter((f) => ({ ...f, category: e.target.value }))}>
+              <option value="">Tất cả loại</option>
+              {OTHER_EXPENSE_CATEGORY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
               ))}
             </Select>

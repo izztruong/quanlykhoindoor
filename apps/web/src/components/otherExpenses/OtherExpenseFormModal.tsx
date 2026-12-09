@@ -15,7 +15,7 @@ import {
   type OtherExpenseInput,
 } from "@/hooks/useOtherExpenses";
 import { ApiError } from "@/lib/api-client";
-import { formatCurrency, toDateInput } from "@/lib/format";
+import { OTHER_EXPENSE_CATEGORY_OPTIONS, formatCurrency, toDateInput } from "@/lib/format";
 import { compressImage } from "@/lib/imageCompress";
 import type { OtherExpense } from "@/types";
 import { Trash2 } from "lucide-react";
@@ -50,6 +50,8 @@ export function OtherExpenseFormModal({ existing, onClose }: OtherExpenseFormMod
 
   const [spentAt, setSpentAt] = useState(existing ? toDateInput(existing.spentAt) : todayForDateInput());
   const [shopId, setShopId] = useState(existing?.shop?.id ?? "");
+  // Thêm mới để trống để người nhập phải chọn thật — mặc định "Khác" thì ai cũng để nguyên.
+  const [category, setCategory] = useState(existing?.category ?? "");
   const [content, setContent] = useState(existing?.content ?? "");
   const [unit, setUnit] = useState(existing?.unit ?? "");
   const [quantity, setQuantity] = useState(existing ? String(Number(existing.quantity)) : "");
@@ -146,6 +148,10 @@ export function OtherExpenseFormModal({ existing, onClose }: OtherExpenseFormMod
       setError("Vui lòng chọn quán chi");
       return;
     }
+    if (!category) {
+      setError("Vui lòng chọn loại chi");
+      return;
+    }
     if (!(Number(quantity) > 0)) {
       setError("Số lượng phải lớn hơn 0");
       return;
@@ -158,6 +164,7 @@ export function OtherExpenseFormModal({ existing, onClose }: OtherExpenseFormMod
     const payload: OtherExpenseInput = {
       spentAt,
       shopId: effectiveShopId,
+      category,
       content: content.trim(),
       unit: unit.trim() || undefined,
       quantity: Number(quantity),
@@ -212,6 +219,17 @@ export function OtherExpenseFormModal({ existing, onClose }: OtherExpenseFormMod
             </Select>
             {myShop && <p className="mt-1 text-xs text-slate-400">Bạn chỉ ghi được khoản chi cho quán của mình.</p>}
           </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-500">Loại chi *</label>
+          <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">-- Chọn loại chi --</option>
+            {OTHER_EXPENSE_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-500">Nội dung chi *</label>

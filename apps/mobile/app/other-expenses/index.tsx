@@ -18,14 +18,14 @@ import { LIST_PAGE_SIZE } from "@/hooks/useInfiniteList";
 import { useDeleteOtherExpense, type OtherExpenseListResult } from "@/hooks/useOtherExpenses";
 import { useUserOptions } from "@/hooks/useUsers";
 import { api } from "@/lib/apiClient";
-import { formatCurrency, formatDateOnly, formatDateTime, formatNumber } from "@/lib/format";
+import { OTHER_EXPENSE_CATEGORY_OPTIONS, formatCurrency, formatDateOnly, formatDateTime, formatNumber, labels } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, radius, spacing } from "@/lib/theme";
 import type { OtherExpense } from "@/types";
 
 export default function OtherExpensesScreen() {
   const { can } = useCan();
-  const filter = useFilterSheet(() => ({ range: currentMonthRange(), shopId: "" }));
+  const filter = useFilterSheet(() => ({ range: currentMonthRange(), shopId: "", category: "" }));
   const { applied, draft } = filter;
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<OtherExpense | "new" | null>(null);
@@ -43,6 +43,7 @@ export default function OtherExpensesScreen() {
     to: applied.range.to,
     search: debouncedSearch || undefined,
     shopId: applied.shopId || undefined,
+    category: applied.category || undefined,
   };
 
   // Không dùng useInfiniteList được: endpoint này trả thêm totalAmount (tổng của CẢ bộ lọc,
@@ -70,6 +71,7 @@ export default function OtherExpensesScreen() {
   const summary = [formatRangeLabel(applied.range)];
   const shopName = shops.find((s) => s.id === applied.shopId)?.name;
   if (shopName) summary.push(shopName);
+  if (applied.category) summary.push(labels.otherExpenseCategory(applied.category));
 
   const header = (
     <View style={styles.header}>
@@ -123,6 +125,7 @@ export default function OtherExpensesScreen() {
                 // formatDateTime chứ không phải formatDateOnly: createdAt là mốc thật, đọc theo
                 // getUTC* thì khoản ghi sau 17h giờ VN hiện lùi một ngày.
                 { label: "Ngày lập phiếu", value: formatDateTime(item.createdAt) },
+                { label: "Loại chi", value: labels.otherExpenseCategory(item.category) },
                 {
                   label: "Số lượng",
                   value: `${formatNumber(item.quantity)}${item.unit ? ` ${item.unit}` : ""}`,
@@ -159,6 +162,13 @@ export default function OtherExpensesScreen() {
           onChange={(shopId) => filter.patchDraft({ shopId })}
           emptyLabel="Tất cả quán"
           options={shops.map((shop) => ({ value: shop.id, label: shop.name, sublabel: shop.email }))}
+        />
+        <Select
+          label="Loại chi"
+          value={draft.category}
+          onChange={(category) => filter.patchDraft({ category })}
+          emptyLabel="Tất cả loại"
+          options={OTHER_EXPENSE_CATEGORY_OPTIONS}
         />
       </FilterSheet>
 

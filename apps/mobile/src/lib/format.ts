@@ -85,6 +85,19 @@ const shiftExpenseTypeLabel: Record<string, string> = {
   OTHER: "Khác",
 };
 
+/** Loại khoản Chi ngoài — chép từ web lib/format.ts, khớp enum OtherExpenseCategory ở server. */
+const otherExpenseCategoryLabel: Record<string, string> = {
+  MAT_BANG: "Mặt bằng",
+  DIEN_NUOC_INTERNET: "Internet, điện nước",
+  NVL_BANH_NGOT: "NVL bánh ngọt",
+  NVL_TRA: "NVL trà",
+  NVL_DAV: "NVL ĐAV",
+  NVL_NHA_HANG: "NVL nhà hàng",
+  DAU_TU: "Đầu tư",
+  MARKETING: "Marketing",
+  KHAC: "Khác",
+};
+
 export const labels = {
   transactionForm: (v: string) => transactionFormLabel[v] ?? v,
   transactionStatus: (v: string) => transactionStatusLabel[v] ?? v,
@@ -93,12 +106,14 @@ export const labels = {
   productType: (v: string) => productTypeLabel[v] ?? v,
   finishedGoodCategory: (v: string) => finishedGoodCategoryLabel[v] ?? v,
   shiftExpenseType: (v: string) => shiftExpenseTypeLabel[v] ?? v,
+  otherExpenseCategory: (v: string) => otherExpenseCategoryLabel[v] ?? v,
 };
 
 /** Derived from the label maps above so the dropdown/Excel option lists and display labels never drift apart. */
 export const PRODUCT_TYPE_OPTIONS = Object.entries(productTypeLabel).map(([value, label]) => ({ value, label }));
 export const FINISHED_GOOD_CATEGORY_OPTIONS = Object.entries(finishedGoodCategoryLabel).map(([value, label]) => ({ value, label }));
 export const SHIFT_EXPENSE_TYPE_OPTIONS = Object.entries(shiftExpenseTypeLabel).map(([value, label]) => ({ value, label }));
+export const OTHER_EXPENSE_CATEGORY_OPTIONS = Object.entries(otherExpenseCategoryLabel).map(([value, label]) => ({ value, label }));
 
 /**
  * dd/MM/yyyy cho cột DATE (không có phần giờ). Đọc theo UTC chứ không phải giờ máy: chuỗi trả về

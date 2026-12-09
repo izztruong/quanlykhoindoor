@@ -9,6 +9,7 @@ import { parseDateRange, parsePagination } from "../../utils/pagination";
 import {
   MAX_IMAGES_PER_EXPENSE,
   MAX_IMAGE_BYTES,
+  OTHER_EXPENSE_CATEGORIES,
   otherExpenseBulkImportSchema,
   otherExpenseCreateSchema,
   otherExpenseImageUploadSchema,
@@ -30,6 +31,9 @@ function toRow(data: OtherExpenseInput, createdById?: string) {
   return {
     spentAt: data.spentAt,
     shopId: data.shopId,
+    // undefined (app cũ không gửi) = Prisma bỏ qua trường: tạo mới lấy default KHAC, sửa thì KHÔNG đè loại
+    // web đã gán.
+    category: data.category,
     content: data.content,
     unit: data.unit || null,
     quantity: data.quantity,
@@ -79,7 +83,10 @@ async function findOwnedExpense(id: string, user: Parameters<typeof assertOwner>
 
 otherExpensesRouter.get("/", requirePermission("OTHER_EXPENSES"), async (req, res) => {
   const { from, to } = parseDateRange(req);
-  const { search, createdById, shopId } = req.query as Record<string, string>;
+  const { search, createdById, shopId, category } = req.query as Record<string, string>;
+  const categoryFilter = (OTHER_EXPENSE_CATEGORIES as readonly string[]).includes(category)
+    ? (category as (typeof OTHER_EXPENSE_CATEGORIES)[number])
+    : undefined;
   const { skip, take, page, pageSize } = parsePagination(req, 20);
 
   const where: Prisma.OtherExpenseWhereInput = {
@@ -87,6 +94,7 @@ otherExpensesRouter.get("/", requirePermission("OTHER_EXPENSES"), async (req, re
     content: search ? { contains: search, mode: "insensitive" } : undefined,
     // Lọc theo quán chi (khoản chi THUỘC VỀ quán nào) — khác hẳn phạm vi dữ liệu bên dưới.
     shopId: shopId || undefined,
+    category: categoryFilter,
     // Phạm vi SELF chỉ thấy khoản chi MÌNH TẠO; ALL thấy hết. Cố ý vẫn theo createdById chứ không
     // theo shopId, giống expenseProposals: đổi sang shopId là đổi luật ai thấy gì ở cả hai sổ.
     createdById: ownerWhere(req.user, createdById),
