@@ -63,6 +63,27 @@ export function useUpdateMaterialTransfer(id: string) {
   });
 }
 
+/** SL nhận của MỌI dòng, theo id dòng. Để trống cả hai SL = nhận 0. Chép từ web. */
+export interface MaterialTransferReceiveInput {
+  items: { id: string; receivedWholeQuantity?: number | null; receivedLooseQuantity?: number | null }[];
+  finishedItems: { id: string; receivedQuantity: number }[];
+}
+
+/** Quán nhận xác nhận (`receive`, phiếu chờ → hoàn thành) hoặc admin sửa SL nhận phiếu đã xong (`edit`). */
+export function useSaveMaterialTransferReceived(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mode, data }: { mode: "receive" | "edit"; data: MaterialTransferReceiveInput }) =>
+      mode === "receive"
+        ? api.post<MaterialTransfer & { affectedCostChecks: AffectedCostCheck[] }>(`/material-transfers/${id}/receive`, data)
+        : api.put<MaterialTransfer & { affectedCostChecks: AffectedCostCheck[] }>(`/material-transfers/${id}/received`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["material-transfers"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
 export function useDeleteMaterialTransfer() {
   const queryClient = useQueryClient();
   return useMutation({

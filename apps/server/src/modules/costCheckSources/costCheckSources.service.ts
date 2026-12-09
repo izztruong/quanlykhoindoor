@@ -88,11 +88,12 @@ export async function getCostCheckSources(costCheckId: string, productId: string
       },
       orderBy: { stockImport: { transactionAt: "asc" } },
     }),
+    // Điều chuyển: SL NHẬN (phiếu đã lọc COMPLETED) — khớp số trên phiếu Check Cost, xem utils/costCheckSources.ts.
     prisma.materialTransferItem.findMany({
       where: { ...transferInItemsWhere(period), productId },
       select: {
-        wholeQuantity: true,
-        looseQuantity: true,
+        receivedWholeQuantity: true,
+        receivedLooseQuantity: true,
         materialTransfer: { select: { id: true, code: true, transferAt: true, fromUser: { select: { name: true } } } },
       },
       orderBy: { materialTransfer: { transferAt: "asc" } },
@@ -100,8 +101,8 @@ export async function getCostCheckSources(costCheckId: string, productId: string
     prisma.materialTransferItem.findMany({
       where: { ...transferOutItemsWhere(period), productId },
       select: {
-        wholeQuantity: true,
-        looseQuantity: true,
+        receivedWholeQuantity: true,
+        receivedLooseQuantity: true,
         materialTransfer: { select: { id: true, code: true, transferAt: true, toUser: { select: { name: true } } } },
       },
       orderBy: { materialTransfer: { transferAt: "asc" } },
@@ -132,7 +133,7 @@ export async function getCostCheckSources(costCheckId: string, productId: string
       where: transferInFinishedItemsWhere(period),
       select: {
         finishedGoodItemId: true,
-        quantity: true,
+        receivedQuantity: true,
         finishedGoodItem: { select: { name: true } },
         materialTransfer: { select: { id: true, code: true, transferAt: true, fromUser: { select: { name: true } } } },
       },
@@ -142,7 +143,7 @@ export async function getCostCheckSources(costCheckId: string, productId: string
       where: transferOutFinishedItemsWhere(period),
       select: {
         finishedGoodItemId: true,
-        quantity: true,
+        receivedQuantity: true,
         finishedGoodItem: { select: { name: true } },
         materialTransfer: { select: { id: true, code: true, transferAt: true, toUser: { select: { name: true } } } },
       },
@@ -163,22 +164,23 @@ export async function getCostCheckSources(costCheckId: string, productId: string
   function finishedTransferRow(
     it: {
       finishedGoodItemId: string;
-      quantity: unknown;
+      receivedQuantity: unknown;
       finishedGoodItem: { name: string };
       materialTransfer: { id: string; code: string; transferAt: Date };
     },
     shopName: string,
   ) {
     const perUnit = recipes.quantityAt(it.finishedGoodItemId, productId, it.materialTransfer.transferAt.getTime());
+    const quantity = Number(it.receivedQuantity ?? 0);
     return {
       id: it.materialTransfer.id,
       code: it.materialTransfer.code,
       at: it.materialTransfer.transferAt,
       shopName,
       finishedGoodName: it.finishedGoodItem.name,
-      quantity: Number(it.quantity),
+      quantity,
       perUnit,
-      qtyInRecipeUnit: Number(it.quantity) * perUnit,
+      qtyInRecipeUnit: quantity * perUnit,
     };
   }
   const transfersInFinished = transferInFinishedItems
@@ -201,18 +203,18 @@ export async function getCostCheckSources(costCheckId: string, productId: string
     code: it.materialTransfer.code,
     at: it.materialTransfer.transferAt,
     shopName: it.materialTransfer.fromUser.name,
-    wholeQuantity: numOrNull(it.wholeQuantity),
-    looseQuantity: numOrNull(it.looseQuantity),
-    qtyInRecipeUnit: toRecipeUnit(it.wholeQuantity, it.looseQuantity),
+    wholeQuantity: numOrNull(it.receivedWholeQuantity),
+    looseQuantity: numOrNull(it.receivedLooseQuantity),
+    qtyInRecipeUnit: toRecipeUnit(it.receivedWholeQuantity, it.receivedLooseQuantity),
   }));
   const transfersOut = transferOutItems.map((it) => ({
     id: it.materialTransfer.id,
     code: it.materialTransfer.code,
     at: it.materialTransfer.transferAt,
     shopName: it.materialTransfer.toUser.name,
-    wholeQuantity: numOrNull(it.wholeQuantity),
-    looseQuantity: numOrNull(it.looseQuantity),
-    qtyInRecipeUnit: toRecipeUnit(it.wholeQuantity, it.looseQuantity),
+    wholeQuantity: numOrNull(it.receivedWholeQuantity),
+    looseQuantity: numOrNull(it.receivedLooseQuantity),
+    qtyInRecipeUnit: toRecipeUnit(it.receivedWholeQuantity, it.receivedLooseQuantity),
   }));
   const wasteRaw = wasteItems.map((it) => ({
     id: it.materialWaste.id,

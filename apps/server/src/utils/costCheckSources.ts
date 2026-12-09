@@ -55,14 +55,22 @@ export function wasteFinishedItemsWhere(p: CostCheckPeriod): Prisma.MaterialWast
   };
 }
 
+/**
+ * Phiếu điều chuyển chỉ được tính khi ĐÃ HOÀN THÀNH (quán nhận đã xác nhận). Số lượng đọc là SL NHẬN
+ * (`receivedWholeQuantity`/`receivedLooseQuantity`/`receivedQuantity`) cho CẢ HAI chiều — không phải SL gửi:
+ * hàng hụt trên đường hiện thành chênh lệch của quán gửi. Mọi chỗ cộng số từ các bộ lọc dưới đây phải đọc
+ * cột SL nhận (costChecks.service, costCheckSources.service).
+ */
+const COMPLETED_TRANSFER = { status: "COMPLETED" } as const;
+
 /** Nhận điều chuyển từ quán khác — gộp chung cột "Nhận trong kỳ" với phiếu nhập kho. */
 export function transferInItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferItemWhereInput {
-  return { materialTransfer: { toUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
+  return { materialTransfer: { ...COMPLETED_TRANSFER, toUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
 }
 
 /** Điều chuyển đi quán khác — cột "Xuất trong kỳ". */
 export function transferOutItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferItemWhereInput {
-  return { materialTransfer: { fromUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
+  return { materialTransfer: { ...COMPLETED_TRANSFER, fromUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
 }
 
 /**
@@ -71,10 +79,10 @@ export function transferOutItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransf
  * phiếu kiểm của chính quán này quy đổi món đó ở tồn cuối kỳ.
  */
 export function transferInFinishedItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferFinishedItemWhereInput {
-  return { materialTransfer: { toUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
+  return { materialTransfer: { ...COMPLETED_TRANSFER, toUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
 }
 
 /** Đồ thành phẩm điều chuyển đi — cộng vào cột "Xuất", cùng luật quy đổi như chiều nhận. */
 export function transferOutFinishedItemsWhere(p: CostCheckPeriod): Prisma.MaterialTransferFinishedItemWhereInput {
-  return { materialTransfer: { fromUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
+  return { materialTransfer: { ...COMPLETED_TRANSFER, fromUserId: p.shopUserId, transferAt: { gte: p.from, lte: p.to } } };
 }

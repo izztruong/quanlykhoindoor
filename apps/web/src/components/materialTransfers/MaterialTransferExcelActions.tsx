@@ -409,6 +409,10 @@ export function MaterialTransferExcelActions() {
               08:30) vì đó là mốc kỳ Check Cost.
             </p>
             <p className="text-slate-600">
+              Phiếu nhập vào ở trạng thái <b>Chờ quán nhận</b> — quán nhận xác nhận số lượng thì phiếu mới hoàn thành và được tính
+              vào Check Cost. Tài khoản quán chỉ nhập được phiếu do <b>quán mình gửi</b>.
+            </p>
+            <p className="text-slate-600">
               <b>SL chẵn</b> tính theo <b>đơn vị chính</b> của hàng hoá (file không có cột SL lẻ). <b>Mã NCC</b> và{" "}
               <b>Giá vốn</b> để trống được; có NCC mà trống giá thì lấy <b>giá xuất</b> của NCC đó.
             </p>

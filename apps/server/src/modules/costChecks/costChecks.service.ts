@@ -628,8 +628,8 @@ export async function computeCostCheckReport(
     wasteByProduct.set(it.productId, list);
   }
 
-  function groupByProduct(list: { productId: string; wholeQuantity: unknown; looseQuantity: unknown }[]) {
-    const map = new Map<string, { wholeQuantity: unknown; looseQuantity: unknown }[]>();
+  function groupByProduct(list: { productId: string; receivedWholeQuantity: unknown; receivedLooseQuantity: unknown }[]) {
+    const map = new Map<string, { receivedWholeQuantity: unknown; receivedLooseQuantity: unknown }[]>();
     for (const it of list) {
       const items = map.get(it.productId) ?? [];
       items.push(it);
@@ -676,12 +676,13 @@ export async function computeCostCheckReport(
     );
     const wasted = wastedRaw + wastedFg;
 
+    // Điều chuyển: SL NHẬN cho cả hai chiều (phiếu đã lọc COMPLETED) — xem utils/costCheckSources.ts.
     const transferInRaw = (transferInByProduct.get(productId) ?? []).reduce(
-      (sum, it) => sum + toRecipeUnit(factor, it.wholeQuantity, it.looseQuantity),
+      (sum, it) => sum + toRecipeUnit(factor, it.receivedWholeQuantity, it.receivedLooseQuantity),
       0,
     );
     const transferOutRaw = (transferOutByProduct.get(productId) ?? []).reduce(
-      (sum, it) => sum + toRecipeUnit(factor, it.wholeQuantity, it.looseQuantity),
+      (sum, it) => sum + toRecipeUnit(factor, it.receivedWholeQuantity, it.receivedLooseQuantity),
       0,
     );
     // Công thức của QUÁN ĐƯỢC CHECK (recipes đã load theo `costCheck.userId`), khớp với cách phiếu kiểm
@@ -689,14 +690,14 @@ export async function computeCostCheckReport(
     const transferInFg = transferInFinishedItems.reduce(
       (sum, it) =>
         sum +
-        Number(it.quantity) *
+        Number(it.receivedQuantity ?? 0) *
           recipes.quantityAt(it.finishedGoodItemId, productId, it.materialTransfer.transferAt.getTime()),
       0,
     );
     const transferOutFg = transferOutFinishedItems.reduce(
       (sum, it) =>
         sum +
-        Number(it.quantity) *
+        Number(it.receivedQuantity ?? 0) *
           recipes.quantityAt(it.finishedGoodItemId, productId, it.materialTransfer.transferAt.getTime()),
       0,
     );

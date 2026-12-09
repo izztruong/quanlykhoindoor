@@ -100,9 +100,15 @@ export const PERMISSION_RESOURCES = [
   // DELETE xoá hẳn phiếu (khác EDIT = huỷ mềm). Phiếu Check Cost không là nguồn của số liệu nào khác
   // nên xoá không phải cảnh báo gì; chỉ mất dòng lịch sử, nên tách quyền để cấp riêng.
   { resource: "COST_CHECKS", label: "Phiếu Check Cost", group: "Kho", actions: ["VIEW", "ADD", "EDIT", "DELETE"] },
-  // DELETE tách riêng khỏi EDIT: xoá phiếu điều chuyển là mất "Xuất"/"Nhận" của cả hai quán trong
-  // Check Cost, nên vai trò cũ không tự có — phải tick thêm.
-  { resource: "MATERIAL_TRANSFERS", label: "Phiếu điều chuyển", group: "Kho", actions: ["VIEW", "ADD", "EDIT", "DELETE"] },
+  // Luồng: quán GỬI lập (ADD) → quán NHẬN xác nhận SL thực nhận (RECEIVE) → hoàn thành. EDIT/DELETE = sửa/xoá
+  // phiếu còn chờ nhận (quán gửi); phiếu ĐÃ HOÀN THÀNH chỉ tài khoản phạm vi ALL mới sửa SL nhận (EDIT) hoặc xoá
+  // (DELETE). DELETE tách riêng: xoá là mất "Xuất"/"Nhận" của cả hai quán trong Check Cost — phải tick thêm.
+  {
+    resource: "MATERIAL_TRANSFERS",
+    label: "Phiếu điều chuyển",
+    group: "Kho",
+    actions: ["VIEW", "ADD", "EDIT", "DELETE", "RECEIVE"],
+  },
 
   // DELETE bị chặn khi phiếu còn là mốc đầu/cuối kỳ của một phiếu Check Cost (kể cả phiếu đã huỷ).
   { resource: "STOCK_CHECKS", label: "Phiếu kiểm kê quán", group: "Kiểm kê quán", actions: ["VIEW", "ADD", "EDIT", "DELETE"] },

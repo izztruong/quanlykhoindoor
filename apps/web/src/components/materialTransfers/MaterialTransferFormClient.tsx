@@ -83,10 +83,11 @@ export function MaterialTransferFormClient({ existing }: MaterialTransferFormCli
   // Chỉ nhóm THANH_PHAM: món khác không có trong phiếu kiểm nên Check Cost của quán nhận sẽ lệch.
   const { data: finishedGoodItems = [] } = useFinishedGoodItems({ shopUserId: fromUserId || undefined });
 
-  // Không có phạm vi mọi quán thì phiếu buộc phải có quán mình ở một đầu — điền sẵn đầu GỬI (hướng
-  // hay gặp) khi form còn trống, vẫn đổi sang đầu nhận được. Server chốt lại luật này.
+  // Không có phạm vi mọi quán thì chỉ lập được phiếu do quán mình GỬI (quán nhận xác nhận số ở trang chi
+  // tiết) — khoá ô "Quán gửi" về chính mình. Server chốt lại luật này (assertSender).
   // Gán state ngay trong thân component (mẫu React khuyến nghị; repo bật rule react-hooks/set-state-in-effect).
-  if (!scopeAll && currentUser && !fromUserId && !toUserId) setFromUserId(currentUser.id);
+  const lockFrom = !scopeAll;
+  if (lockFrom && currentUser && !fromUserId) setFromUserId(currentUser.id);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -156,8 +157,8 @@ export function MaterialTransferFormClient({ existing }: MaterialTransferFormCli
       setError("Quán gửi và quán nhận phải khác nhau.");
       return;
     }
-    if (!scopeAll && fromUserId !== currentUser?.id && toUserId !== currentUser?.id) {
-      setError("Bạn chỉ lập được phiếu điều chuyển có quán của mình ở một đầu.");
+    if (!scopeAll && fromUserId !== currentUser?.id) {
+      setError("Bạn chỉ lập được phiếu điều chuyển do quán mình gửi đi.");
       return;
     }
     const items = rows
@@ -195,17 +196,8 @@ export function MaterialTransferFormClient({ existing }: MaterialTransferFormCli
 
     if (isEdit && existing) {
       updateTransfer.mutate(payload, {
-        onSuccess: (updated) => {
-          if (updated.affectedCostChecks.length > 0) {
-            const codes = updated.affectedCostChecks.map((c) => c.code).join(", ");
-            router.push(`/material-transfers/${existing.id}`);
-            alert(
-              `Đã lưu phiếu. Phiếu này đã được dùng để tính các phiếu Check Cost sau — số liệu các phiếu đó CHƯA được cập nhật, vui lòng tạo lại nếu cần: ${codes}`,
-            );
-            return;
-          }
-          router.push(`/material-transfers/${existing.id}`);
-        },
+        // Chỉ sửa được phiếu CHỜ NHẬN, mà phiếu chờ chưa vào Check Cost — không có gì để cảnh báo.
+        onSuccess: () => router.push(`/material-transfers/${existing.id}`),
         onError: (err) => setError(err instanceof ApiError ? err.message : "Lưu phiếu điều chuyển thất bại"),
       });
       return;
@@ -228,8 +220,8 @@ export function MaterialTransferFormClient({ existing }: MaterialTransferFormCli
         </Link>
         <h1 className="mt-2 text-xl font-semibold text-slate-800">{isEdit ? `Sửa phiếu ${existing?.code}` : "Tạo phiếu điều chuyển"}</h1>
         <p className="text-sm text-slate-500">
-          Chuyển nguyên liệu và đồ thành phẩm trực tiếp giữa 2 quán, không qua kho trung tâm. NCC/giá vốn không bắt buộc — chỉ
-          để tham khảo sau này.
+          Chuyển nguyên liệu và đồ thành phẩm trực tiếp giữa 2 quán, không qua kho trung tâm. Sau khi lưu, quán nhận xác nhận số
+          lượng thực nhận thì phiếu mới hoàn thành và được tính vào Check Cost. NCC/giá vốn không bắt buộc — chỉ để tham khảo.
         </p>
       </div>
 
@@ -240,7 +232,7 @@ export function MaterialTransferFormClient({ existing }: MaterialTransferFormCli
         <CardBody className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-slate-600">Quán gửi</label>
-            <Select value={fromUserId} onChange={(e) => setFromUserId(e.target.value)}>
+            <Select value={fromUserId} disabled={lockFrom} onChange={(e) => setFromUserId(e.target.value)}>
               <option value="">Chọn quán gửi</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -253,7 +245,7 @@ export function MaterialTransferFormClient({ existing }: MaterialTransferFormCli
             <label className="text-sm font-medium text-slate-600">Quán nhận</label>
             <Select value={toUserId} onChange={(e) => setToUserId(e.target.value)}>
               <option value="">Chọn quán nhận</option>
-              {users.map((u) => (
+              {users.filter((u) => u.id !== fromUserId).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
                 </option>

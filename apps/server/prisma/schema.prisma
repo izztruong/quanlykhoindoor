@@ -68,6 +68,7 @@ model User {
   materialTransfersFrom     MaterialTransfer[]              @relation("MaterialTransferFrom")
   materialTransfersTo       MaterialTransfer[]              @relation("MaterialTransferTo")
   materialTransfersCreated  MaterialTransfer[]              @relation("MaterialTransferCreatedBy")
+  materialTransfersReceived MaterialTransfer[]              @relation("MaterialTransferReceivedBy")
   expenseProposals          ExpenseProposal[]               @relation("ExpenseProposalCreatedBy")
   expenseProposalsApproved  ExpenseProposal[]               @relation("ExpenseProposalApprovedBy")
   expenseProposalAdvances   ExpenseProposalAdvance[]
@@ -851,31 +852,31 @@ enum OtherExpenseCategory {
 // vấn, mọi aggregate và cả quyền đều phải nhớ lọc thêm một cột, quên một chỗ là số liệu hai sổ
 // trộn vào nhau.
 model OtherExpense {
-  id          String   @id @default(cuid())
+  id          String               @id @default(cuid())
   // Ngày chi do người lập khai. Kiểu DATE (không có phần giờ) nên không dính lệch múi giờ.
-  spentAt     DateTime @db.Date
+  spentAt     DateTime             @db.Date
   // Quán chi: tài khoản thuộc vai trò "là quán" (server kiểm lúc ghi, xem assertShop ở routes).
   // Khác createdById — đó là AI GÕ VÀO, còn đây là khoản chi THUỘC VỀ quán nào; kế toán nhập hộ
   // thì hai cột khác nhau. Nullable ở tầng DB cho dòng ghi trước khi có trường này; mọi đường ghi
   // mới đều bắt buộc có.
   shopId      String?
-  shop        User?    @relation("OtherExpenseShop", fields: [shopId], references: [id])
+  shop        User?                @relation("OtherExpenseShop", fields: [shopId], references: [id])
   // Loại chi. Form web/app và file Excel bắt buộc chọn; server vẫn nhận payload thiếu (app cũ chưa có
   // ô này) — tạo mới thì rơi về KHAC, sửa thì giữ nguyên. Dòng có từ trước cột này đều thành KHAC.
   category    OtherExpenseCategory @default(KHAC)
   content     String
   unit        String?
-  quantity    Decimal  @db.Decimal(18, 3)
-  unitPrice   Decimal  @db.Decimal(18, 2)
+  quantity    Decimal              @db.Decimal(18, 3)
+  unitPrice   Decimal              @db.Decimal(18, 2)
   // Thành tiền = SL × đơn giá, tính ở SERVER lúc ghi rồi lưu lại — cùng lý do như ShiftExpense.amount:
   // ô "Tổng tiền" cộng trên toàn bộ bộ lọc chứ không chỉ 20 dòng đang hiển thị, có cột này thì
   // dùng thẳng aggregate _sum.
-  amount      Decimal  @db.Decimal(18, 2)
+  amount      Decimal              @db.Decimal(18, 2)
   note        String?
   createdById String?
-  createdBy   User?    @relation("OtherExpenseCreatedBy", fields: [createdById], references: [id])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdBy   User?                @relation("OtherExpenseCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
 
   images OtherExpenseImage[]
 
@@ -951,42 +952,60 @@ model CostCheckSoldItem {
   @@unique([costCheckId, finishedGoodItemId])
 }
 
-// Điều chuyển nguyên liệu giữa 2 quán (không qua kho trung tâm) — admin tạo hộ, không có bước
-// quán nhận xác nhận lại (tin theo đúng số admin ghi). Ảnh hưởng công thức Check Cost: trừ vào
-// quán gửi, cộng vào quán nhận, giống hệt cách "Nhận trong kỳ"/"Đã huỷ" đang được cộng/trừ.
+// Trạng thái phiếu điều chuyển: quán gửi lập (PENDING) → quán nhận xác nhận SL thực nhận (COMPLETED).
+enum MaterialTransferStatus {
+  PENDING
+  COMPLETED
+}
+
+// Điều chuyển nguyên liệu giữa 2 quán (không qua kho trung tâm). Luồng: quán GỬI lập phiếu (PENDING) →
+// quán NHẬN xác nhận số lượng thực nhận (COMPLETED). Check Cost CHỈ đọc phiếu COMPLETED và dùng SL NHẬN
+// cho CẢ HAI bên (trừ "Xuất" quán gửi, cộng "Nhận" quán nhận) — hàng hụt trên đường hiện thành chênh lệch
+// của quán gửi. Xem utils/costCheckSources.ts.
 model MaterialTransfer {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  fromUserId  String
-  fromUser    User     @relation("MaterialTransferFrom", fields: [fromUserId], references: [id])
-  toUserId    String
-  toUser      User     @relation("MaterialTransferTo", fields: [toUserId], references: [id])
-  transferAt  DateTime @default(now())
-  note        String?
-  createdById String?
-  createdBy   User?    @relation("MaterialTransferCreatedBy", fields: [createdById], references: [id])
-  createdAt   DateTime @default(now())
+  id           String                 @id @default(cuid())
+  code         String                 @unique
+  fromUserId   String
+  fromUser     User                   @relation("MaterialTransferFrom", fields: [fromUserId], references: [id])
+  toUserId     String
+  toUser       User                   @relation("MaterialTransferTo", fields: [toUserId], references: [id])
+  transferAt   DateTime               @default(now())
+  note         String?
+  createdById  String?
+  createdBy    User?                  @relation("MaterialTransferCreatedBy", fields: [createdById], references: [id])
+  createdAt    DateTime               @default(now())
+  status       MaterialTransferStatus @default(PENDING)
+  // Lúc quán nhận bấm xác nhận + ai bấm (quán nhận, hoặc admin xác nhận hộ). Mốc kỳ Check Cost vẫn là
+  // `transferAt`, không phải cột này.
+  receivedAt   DateTime?
+  receivedById String?
+  receivedBy   User?                  @relation("MaterialTransferReceivedBy", fields: [receivedById], references: [id])
 
   items         MaterialTransferItem[]
   finishedItems MaterialTransferFinishedItem[]
 
   @@index([fromUserId, transferAt])
   @@index([toUserId, transferAt])
+  @@index([status])
 }
 
 model MaterialTransferItem {
-  id                 String           @id @default(cuid())
-  materialTransferId String
-  materialTransfer   MaterialTransfer @relation(fields: [materialTransferId], references: [id], onDelete: Cascade)
-  productId          String
-  product            Product          @relation(fields: [productId], references: [id])
-  wholeQuantity      Decimal?         @db.Decimal(18, 3)
-  looseQuantity      Decimal?         @db.Decimal(18, 3)
+  id                    String           @id @default(cuid())
+  materialTransferId    String
+  materialTransfer      MaterialTransfer @relation(fields: [materialTransferId], references: [id], onDelete: Cascade)
+  productId             String
+  product               Product          @relation(fields: [productId], references: [id])
+  // SL quán GỬI ghi (lẻ đã trừ vỏ). Check Cost KHÔNG đọc hai cột này — đọc SL nhận bên dưới.
+  wholeQuantity         Decimal?         @db.Decimal(18, 3)
+  looseQuantity         Decimal?         @db.Decimal(18, 3)
+  // SL quán NHẬN xác nhận (lẻ đã trừ vỏ). null khi phiếu còn PENDING.
+  receivedWholeQuantity Decimal?         @db.Decimal(18, 3)
+  receivedLooseQuantity Decimal?         @db.Decimal(18, 3)
   // Nguồn giá vốn (để sau này tính doanh thu/chỉ số khác cho Check Cost) — không bắt buộc.
-  supplierId         String?
-  supplier           Supplier?        @relation(fields: [supplierId], references: [id])
-  costPrice          Decimal?         @db.Decimal(18, 2)
-  note               String?
+  supplierId            String?
+  supplier              Supplier?        @relation(fields: [supplierId], references: [id])
+  costPrice             Decimal?         @db.Decimal(18, 2)
+  note                  String?
 
   @@index([productId])
 }
@@ -1000,7 +1019,9 @@ model MaterialTransferFinishedItem {
   materialTransfer   MaterialTransfer @relation(fields: [materialTransferId], references: [id], onDelete: Cascade)
   finishedGoodItemId String
   finishedGoodItem   FinishedGoodItem @relation(fields: [finishedGoodItemId], references: [id])
+  // SL gửi; Check Cost đọc `receivedQuantity` (null khi phiếu còn PENDING).
   quantity           Decimal          @db.Decimal(18, 3)
+  receivedQuantity   Decimal?         @db.Decimal(18, 3)
   note               String?
 
   @@unique([materialTransferId, finishedGoodItemId])
@@ -1161,6 +1182,8 @@ enum NotificationType {
   INTERNAL_ORDER_CREATED
   INTERNAL_ORDER_RESPONDED
   INTERNAL_ORDER_FINISHED
+  MATERIAL_TRANSFER_CREATED
+  MATERIAL_TRANSFER_RECEIVED
 }
 
 /**

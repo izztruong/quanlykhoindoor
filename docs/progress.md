@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-07
+Cập nhật: 2026-12-09
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,11 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Phiếu điều chuyển: quán gửi lập → quán nhận xác nhận SL → hoàn thành — CHƯA lên `staging`/`main`, CÓ MIGRATION
+Phiếu cũ thành "Hoàn thành", SL nhận = SL gửi (Check Cost cũ tính lại ra đúng như code cũ). Web + app + thông báo đẩy 2 loại + MCP.
+Đã thử: migrate deploy DB trắng + drift rỗng; 24 ca curl + lọc nguồn Check Cost + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
+**Sau deploy phải tick cho vai trò Quán**: Phiếu điều chuyển → Thêm, Cập nhật, Xoá, Xác nhận nhận hàng (hiện chỉ có Xem).
 
 ### Phiếu nhập kho: xuất Excel đủ cột + không cắt ở 500 phiếu — ĐÃ lên `staging` + `main` (09/12), chỉ web
 Đã bấm thử headless trên `kho_dev_copy` (ép 50 phiếu/lượt): 182 phiếu / 932 dòng, tổng vốn và tổng xuất khớp DB.

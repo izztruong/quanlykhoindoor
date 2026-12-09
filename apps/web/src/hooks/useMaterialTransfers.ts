@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
-import type { AffectedCostCheck, MaterialTransfer, PagedResult } from "@/types";
+import type { AffectedCostCheck, MaterialTransfer, MaterialTransferStatus, PagedResult } from "@/types";
 
 export interface MaterialTransferItemInput {
   productId: string;
@@ -27,7 +27,15 @@ export interface MaterialTransferFinishedItemInput {
 }
 
 export function useMaterialTransferList(
-  filter: { from?: string; to?: string; fromUserId?: string; toUserId?: string; page?: number; pageSize?: number } = {},
+  filter: {
+    from?: string;
+    to?: string;
+    fromUserId?: string;
+    toUserId?: string;
+    status?: MaterialTransferStatus | "";
+    page?: number;
+    pageSize?: number;
+  } = {},
 ) {
   return useQuery({
     queryKey: ["material-transfers", filter],
@@ -59,6 +67,30 @@ export function useUpdateMaterialTransfer(id: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["material-transfers"] });
       queryClient.invalidateQueries({ queryKey: ["material-transfers", id] });
+    },
+  });
+}
+
+/** SL nhận của MỌI dòng, theo id dòng. Để trống cả hai SL = nhận 0. */
+export interface MaterialTransferReceiveInput {
+  items: { id: string; receivedWholeQuantity?: number | null; receivedLooseQuantity?: number | null }[];
+  finishedItems: { id: string; receivedQuantity: number }[];
+}
+
+/**
+ * Quán nhận xác nhận (`mode: "receive"`, phiếu chờ → hoàn thành) hoặc admin sửa SL nhận của phiếu đã
+ * xong (`mode: "edit"`). Cả hai trả `affectedCostChecks` — phiếu vừa vào Check Cost của hai quán.
+ */
+export function useSaveMaterialTransferReceived(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mode, data }: { mode: "receive" | "edit"; data: MaterialTransferReceiveInput }) =>
+      mode === "receive"
+        ? api.post<MaterialTransfer & { affectedCostChecks: AffectedCostCheck[] }>(`/material-transfers/${id}/receive`, data)
+        : api.put<MaterialTransfer & { affectedCostChecks: AffectedCostCheck[] }>(`/material-transfers/${id}/received`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["material-transfers"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }

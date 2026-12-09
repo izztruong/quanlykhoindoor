@@ -207,6 +207,8 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - **Phiếu nào được cộng vào cột Nhận / Xuất / Đã huỷ của Check Cost nằm đúng một chỗ: `utils/costCheckSources.ts`**
   — `computeCostCheckReport` và module `costCheckSources` (bấm ô số xem phiếu gốc) cùng gọi. Đổi nguồn thì sửa ở đó;
   viết `where` tại chỗ là danh sách phiếu hiện ra lệch với số trên phiếu. Quy đổi đơn vị thì vẫn chép ở cả hai.
+  **Điều chuyển chỉ tính phiếu `COMPLETED` và đọc SL NHẬN (`received*`) ở CẢ HAI chiều** — gửi 10 nhận 8 thì Xuất bên
+  gửi = Nhận bên nhận = 8, 2 thiếu thành chênh lệch của quán gửi. Đọc nhầm `wholeQuantity`/`quantity` (số gửi) là lệch.
 - `costChecks` đọc dữ liệu của 5 module khác (`StockCheck`, `MaterialWasteItem`,
   `MaterialTransferItem` + `MaterialTransferFinishedItem`, `StockImportItem`, `FinishedGoodRecipeItem`) — đổi schema mấy bảng đó thì
   phải ngó lại Check Cost. Dòng huỷ chỉ được trừ khi `deductInCostCheck = true` (ô "Trừ CC", quyền
@@ -257,6 +259,12 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   ở `stockChecks`, `materialWaste`, `materialTransfers` (cả đường Excel) và `posSales`; ở **PUT chỉ
   kiểm dòng MỚI thêm** (`assertAdded*`) — kiểm cả phiếu là sửa phiếu cũ không nổi sau khi đổi menu.
   Thêm bề mặt mới = thêm lời gọi, grep không chỉ ra được.
+- **Phiếu điều chuyển có hai bước: quán GỬI lập (`PENDING`) → quán NHẬN xác nhận SL thực nhận
+  (`POST /:id/receive`, quyền `MATERIAL_TRANSFERS.RECEIVE`) → `COMPLETED`.** Phiếu chờ: chỉ quán gửi (hoặc phạm vi ALL)
+  sửa/xoá, và chưa vào Check Cost nên sửa/xoá không cảnh báo gì. Phiếu xong: khoá với quán; chỉ phạm vi ALL sửa SL nhận
+  (`PUT /:id/received`) hoặc xoá — hai đường đó và bước nhận mới gọi `costCheckImpact`. Tài khoản SELF chỉ lập được phiếu
+  **mình là quán gửi** (`assertSender`, cả Excel): quán nhận tự lập là tự khai số mình nhận, mất bước đối chiếu. SL lẻ
+  lúc nhận chỉ trừ vỏ ở dòng KHÁC số nạp sẵn (số gửi khi nhận, số nhận cũ khi sửa) — cùng ý `subtractTareWeightOnChanged`.
 - **Điều chuyển neo theo QUÁN GỬI, và tự gán hàng cho QUÁN NHẬN.** Không gửi được thứ mình không
   có là ràng buộc của dữ liệu, không phụ thuộc ai gõ phiếu — neo theo người lập thì cùng một phiếu
   A→B lại được khi A gõ và bị chặn khi B gõ. Và phải gọi `grantProductsToShop` cho `toUserId` trong
@@ -310,7 +318,8 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - **Thông báo đẩy** gắn ở route của `salesOrders` (tạo, tick "Đã xử lý" lần đầu, huỷ),
   `expenseProposals` (tạo, duyệt/từ chối, tạm ứng/tạm ứng thêm, hoàn thành) và `bakeryOrders`
   (mọi bước trừ admin sửa SL nhận — báo phía còn lại, cộng người vận chuyển khi cần vận chuyển), `internalOrders`
-  (cùng luật: mọi bước trừ admin sửa SL nhận, báo phía còn lại)
+  (cùng luật: mọi bước trừ admin sửa SL nhận, báo phía còn lại), `materialTransfers` (lập phiếu — kể cả Excel — báo
+  quán nhận; xác nhận nhận báo quán gửi kèm số dòng lệch; admin sửa SL nhận không báo)
   qua `modules/notifications`. Sửa các luồng
   đó phải giữ lời gọi, và luôn gọi **sau** khi ghi DB/commit, **không await** — xem chú thích
   `notifyInBackground`. Thêm loại mới = enum `NotificationType` + một dòng `NOTIFICATION_CATALOG`.
@@ -349,7 +358,8 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - **Ba chỗ neo phạm vi KHÔNG theo `createdById`** — vì admin/kế toán lập hộ quán là chuyện thường, neo
   theo người tạo thì quán không thấy phiếu của chính mình: phiếu nhập kho theo **chủ kho** (xem dưới),
   Check Cost theo `CostCheck.userId` (quán được check), phiếu điều chuyển theo `fromUserId` **hoặc**
-  `toUserId` — một phiếu thuộc cả hai quán nên cả hai đều thấy và sửa được (`assertInScope`).
+  `toUserId` — một phiếu thuộc cả hai quán nên cả hai đều THẤY (`assertInScope`); còn ai SỬA được thì theo bước của
+  phiếu (xem mục "Phiếu điều chuyển có hai bước").
 - **Ngoại lệ: phiếu nhập kho lọc theo CHỦ KHO, không theo người tạo.** `stockImports` dùng
   `warehouseScope`/`findScopedImport` riêng trong module, so `warehouse.shopUserId` thay vì
   `createdById`. Lý do: admin/kế toán gõ hộ quán là chuyện thường, mà lọc theo người tạo thì quán

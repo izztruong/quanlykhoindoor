@@ -55,3 +55,25 @@ export const materialTransferBulkSchema = z.object({
   /** Người dùng đã xem danh sách phiếu trùng ở bước xem trước và vẫn muốn ghi. */
   confirmDuplicates: z.boolean().optional().default(false),
 });
+
+/**
+ * Quán nhận xác nhận SL thực nhận — và admin sửa lại số đó sau khi phiếu đã xong. Theo ID DÒNG (khác
+ * PUT phiếu, vốn tạo lại dòng): phải có đủ MỌI dòng của phiếu, thiếu/thừa là 400, để không có dòng nào
+ * "chưa nhận" nằm trong một phiếu đã hoàn thành. Để trống cả hai SL = nhận 0.
+ */
+export const materialTransferReceiveSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        receivedWholeQuantity: z.coerce.number().nonnegative().nullable().optional(),
+        receivedLooseQuantity: z.coerce.number().nonnegative().nullable().optional(),
+      }),
+    )
+    .default([]),
+  finishedItems: z
+    .array(z.object({ id: z.string().min(1), receivedQuantity: z.coerce.number().nonnegative() }))
+    .default([]),
+});
+
+export type MaterialTransferReceiveInput = z.infer<typeof materialTransferReceiveSchema>;

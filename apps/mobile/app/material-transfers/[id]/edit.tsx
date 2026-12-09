@@ -10,7 +10,8 @@ export default function EditTransferScreen() {
   const allowed = can("MATERIAL_TRANSFERS", "EDIT");
   const query = useMaterialTransfer(allowed ? id ?? "" : "");
   return <><Stack.Screen options={{ title: "Sửa phiếu điều chuyển" }} />
-    {!allowed ? <ErrorState message="Bạn không có quyền sửa phiếu này." /> : query.isLoading ? <LoadingState /> : query.data ?
+    {!allowed ? <ErrorState message="Bạn không có quyền sửa phiếu này." /> : query.isLoading ? <LoadingState /> :
+      query.data?.status === "COMPLETED" ? <ErrorState message="Phiếu đã hoàn thành nên không sửa được số gửi. Admin/kế toán sửa số nhận ở trang chi tiết phiếu." /> : query.data ?
       <MaterialTransferForm key={query.data.id} existing={query.data} /> : <ErrorState message={query.error?.message ?? "Không tìm thấy phiếu."} />}
   </>;
 }

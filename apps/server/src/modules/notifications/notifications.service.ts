@@ -17,7 +17,7 @@ export interface NotificationViewer {
 }
 
 interface CatalogEntry {
-  group: "Đơn hàng" | "Order bánh" | "Order nội bộ" | "Đề xuất chi";
+  group: "Đơn hàng" | "Order bánh" | "Order nội bộ" | "Điều chuyển" | "Đề xuất chi";
   label: string;
   description: string;
   /** Người này có khả năng nhận loại thông báo này không — màn cài đặt chỉ hiện những loại trả true. */
@@ -103,6 +103,18 @@ export const NOTIFICATION_CATALOG: Record<NotificationType, CatalogEntry> = {
     label: "Order nội bộ đã nhận hoặc bị huỷ",
     description: "Khi quán mua đã nhận hàng, hoặc huỷ order nội bộ đặt với quán bạn",
     appliesTo: ({ user }) => can(user, "INTERNAL_ORDERS", "CONFIRM"),
+  },
+  MATERIAL_TRANSFER_CREATED: {
+    group: "Điều chuyển",
+    label: "Phiếu điều chuyển cần xác nhận",
+    description: "Khi quán khác lập phiếu điều chuyển hàng sang quán bạn",
+    appliesTo: ({ user }) => can(user, "MATERIAL_TRANSFERS", "RECEIVE"),
+  },
+  MATERIAL_TRANSFER_RECEIVED: {
+    group: "Điều chuyển",
+    label: "Phiếu điều chuyển đã được nhận",
+    description: "Khi quán nhận xác nhận số lượng trên phiếu điều chuyển quán bạn gửi",
+    appliesTo: ({ user }) => can(user, "MATERIAL_TRANSFERS", "ADD"),
   },
   EXPENSE_PROPOSAL_CREATED: {
     group: "Đề xuất chi",
@@ -453,6 +465,48 @@ export const internalOrderNotifications = {
       title: "Order nội bộ đã bị huỷ",
       body: `${order.buyerUser.name} đã huỷ order ${order.code}.`,
       href: internalOrderHref(order),
+    });
+  },
+};
+
+/**
+ * Phiếu điều chuyển: quán GỬI lập → quán NHẬN xác nhận SL. Mỗi bước báo cho phía còn lại; không báo
+ * `createdById` vì admin lập hộ là chuyện thường — y như order nội bộ.
+ */
+interface MaterialTransferRef {
+  id: string;
+  code: string;
+  fromUserId: string;
+  toUserId: string;
+  fromUser: { name: string };
+  toUser: { name: string };
+}
+
+const materialTransferHref = (t: MaterialTransferRef) => `/material-transfers/${t.id}`;
+
+export const materialTransferNotifications = {
+  created(transfer: MaterialTransferRef, actor: AuthUser) {
+    notifyInBackground({
+      type: "MATERIAL_TRANSFER_CREATED",
+      recipientIds: [transfer.toUserId],
+      actorId: actor.id,
+      title: "Phiếu điều chuyển cần xác nhận",
+      body: `${transfer.fromUser.name} chuyển hàng sang quán bạn (phiếu ${transfer.code}). Nhận hàng xong nhớ xác nhận SL nhận.`,
+      href: materialTransferHref(transfer),
+    });
+  },
+
+  /** `mismatchCount` = số dòng SL nhận khác SL gửi. */
+  received(transfer: MaterialTransferRef, mismatchCount: number, actor: AuthUser) {
+    notifyInBackground({
+      type: "MATERIAL_TRANSFER_RECEIVED",
+      recipientIds: [transfer.fromUserId],
+      actorId: actor.id,
+      title: "Phiếu điều chuyển đã được nhận",
+      body:
+        `${transfer.toUser.name} đã xác nhận phiếu ${transfer.code}` +
+        (mismatchCount > 0 ? ` — ${mismatchCount} dòng nhận lệch so với số gửi.` : ", nhận đủ số gửi."),
+      href: materialTransferHref(transfer),
     });
   },
 };

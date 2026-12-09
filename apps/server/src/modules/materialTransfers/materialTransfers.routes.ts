@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../config/db";
 import { assertInScope, requirePermission, type AuthUser } from "../../middleware/auth";
 import { generateCode } from "../../utils/codeGenerator";
-import { findCostChecksUsingPeriodRecord, findCostChecksUsingPeriodRecords } from "../../utils/costCheckImpact";
+import { findCostChecksUsingPeriodRecord } from "../../utils/costCheckImpact";
 import { HttpError } from "../../utils/httpError";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import {
@@ -14,18 +14,28 @@ import {
   grantProductsToShop,
 } from "../../utils/shopMenu";
 import { subtractTareWeight, subtractTareWeightOnChanged } from "../../utils/tareWeight";
-import { materialTransferBulkSchema, materialTransferCreateSchema } from "./materialTransfers.schemas";
+import { materialTransferNotifications } from "../notifications/notifications.service";
+import {
+  materialTransferBulkSchema,
+  materialTransferCreateSchema,
+  materialTransferReceiveSchema,
+} from "./materialTransfers.schemas";
+import { NOT_FOUND_MESSAGE, detailInclude, listInclude, saveReceived } from "./materialTransfers.service";
 
 /**
- * Không có bước quán nhận xác nhận (tin theo đúng số admin ghi).
+ * Luồng: quán GỬI lập phiếu (PENDING, "Chờ nhận") → quán NHẬN xác nhận SL thực nhận (`POST /:id/receive`)
+ * → COMPLETED. **Check Cost chỉ tính phiếu COMPLETED, theo SL NHẬN ở cả hai quán** (utils/costCheckSources.ts),
+ * nên phiếu chờ sửa/xoá thoải mái mà không đụng Check Cost nào.
  *
- * Phạm vi quán: một phiếu thuộc về CẢ HAI quán, nên quán gửi lẫn quán nhận đều thấy và sửa được —
- * `fromUserId` hoặc `toUserId` khớp là trong phạm vi. Không neo theo `createdById`: admin lập hộ là
- * chuyện thường, neo theo người tạo thì cả hai quán đều không thấy phiếu của chính mình.
+ * Quyền:
+ * - Chờ nhận: quán gửi (hoặc phạm vi ALL) sửa/xoá; quán nhận chỉ xác nhận (`RECEIVE`).
+ * - Hoàn thành: khoá với quán — chỉ phạm vi ALL sửa SL nhận (`PUT /:id/received`) hoặc xoá.
+ *
+ * Phạm vi XEM: phiếu thuộc về CẢ HAI quán — `fromUserId` hoặc `toUserId` khớp là trong phạm vi. Không neo
+ * theo `createdById`: admin lập hộ là chuyện thường, neo theo người tạo thì cả hai quán đều không thấy
+ * phiếu của chính mình.
  */
 export const materialTransfersRouter = Router();
-
-const NOT_FOUND_MESSAGE = "Không tìm thấy phiếu điều chuyển";
 
 /** Điều kiện danh sách: phạm vi ALL thấy hết, SELF chỉ phiếu có mình ở một trong hai đầu. */
 function transferScope(user: AuthUser | undefined) {
@@ -34,26 +44,16 @@ function transferScope(user: AuthUser | undefined) {
   return [{ fromUserId: id }, { toUserId: id }];
 }
 
-/** Ghi (tạo/sửa/nhập Excel): phiếu phải có mình ở một đầu, nếu không thì đó là phiếu của quán khác. */
-function assertTransferWritable(fromUserId: string, toUserId: string, user: AuthUser | undefined) {
+/**
+ * Lập/sửa phiếu: SELF chỉ được khi mình là QUÁN GỬI. Quán nhận mà lập được phiếu "gửi từ quán khác" thì
+ * tự khai số mình nhận — bỏ mất đúng bước đối chiếu mà luồng xác nhận sinh ra để có.
+ */
+function assertSender(fromUserId: string, user: AuthUser | undefined) {
   if (user?.scope === "ALL") return;
-  if (fromUserId !== user?.id && toUserId !== user?.id) {
-    throw new HttpError(403, "Bạn chỉ lập được phiếu điều chuyển có quán của mình ở một đầu");
+  if (fromUserId !== user?.id) {
+    throw new HttpError(403, "Bạn chỉ lập/sửa được phiếu điều chuyển do quán mình gửi đi");
   }
 }
-
-const listInclude = {
-  _count: { select: { items: true, finishedItems: true } },
-  fromUser: { select: { id: true, name: true } },
-  toUser: { select: { id: true, name: true } },
-  createdBy: { select: { id: true, name: true } },
-};
-
-const detailInclude = {
-  ...listInclude,
-  items: { include: { product: { include: { unit: true, recipeUnit: true } }, supplier: true } },
-  finishedItems: { include: { finishedGoodItem: { include: { unit: true } } } },
-};
 
 /**
  * Chỉ đồ pha sẵn (`THANH_PHAM`) được điều chuyển. Món TRA/ĐAV/Bánh không có trong phiếu kiểm của quán,
@@ -78,12 +78,13 @@ async function assertPreparedItemsOnly(finishedGoodItemIds: string[]): Promise<v
 materialTransfersRouter.get("/", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
   const { from, to } = parseDateRange(req);
   const { skip, take, page, pageSize } = parsePagination(req, 20);
-  const { fromUserId, toUserId } = req.query as Record<string, string | undefined>;
+  const { fromUserId, toUserId, status } = req.query as Record<string, string | undefined>;
   // Lọc quán gửi / quán nhận AND với phạm vi (`OR: transferScope`), nên quán không thể lọc ra phiếu giữa hai quán khác.
   const where = {
     transferAt: from || to ? { gte: from, lte: to } : undefined,
     fromUserId: fromUserId || undefined,
     toUserId: toUserId || undefined,
+    status: status === "PENDING" || status === "COMPLETED" ? (status as "PENDING" | "COMPLETED") : undefined,
     OR: transferScope(req.user),
   };
 
@@ -103,7 +104,7 @@ materialTransfersRouter.get("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
 
 materialTransfersRouter.post("/", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
   const data = materialTransferCreateSchema.parse(req.body);
-  assertTransferWritable(data.fromUserId, data.toUserId, req.user);
+  assertSender(data.fromUserId, req.user);
   const items = await subtractTareWeight(data.items);
 
   // Kiểm theo danh sách của QUÁN GỬI, không theo người đăng nhập: "không gửi được thứ mình không
@@ -163,14 +164,9 @@ materialTransfersRouter.post("/", requirePermission("MATERIAL_TRANSFERS"), async
     return tx.materialTransfer.findUniqueOrThrow({ where: { id: created.id }, include: detailInclude });
   });
 
-  // Phiếu điều chuyển động tới Check Cost của CẢ HAI quán. Trước đây chỉ `PUT` cảnh báo, nên tạo
-  // phiếu bằng form thì không ai biết phải tạo lại phiếu Check Cost nào.
-  const affectedCostChecks = await findCostChecksUsingPeriodRecords([
-    { shopUserId: data.fromUserId, at: data.transferAt },
-    { shopUserId: data.toUserId, at: data.transferAt },
-  ]);
-
-  res.status(201).json({ ...item, affectedCostChecks });
+  if (req.user) materialTransferNotifications.created(item, req.user);
+  // Phiếu CHỜ chưa vào Check Cost nào — cảnh báo dời sang lúc quán nhận xác nhận. Giữ trường cho client cũ.
+  res.status(201).json({ ...item, affectedCostChecks: [] });
 });
 
 /**
@@ -217,17 +213,17 @@ materialTransfersRouter.post("/bulk-import", requirePermission("MATERIAL_TRANSFE
     );
   }
 
-  // 1b. Phạm vi quán: mỗi phiếu trong file phải có quán của mình ở một đầu. Gom hết dòng sai vào một
-  //     câu lỗi như bước trên, thay vì để người dùng sửa từng dòng qua từng lần nhập.
+  // 1b. Phạm vi quán: mỗi phiếu trong file phải do quán mình GỬI (luật `assertSender`). Gom hết dòng sai
+  //     vào một câu lỗi như bước trên, thay vì để người dùng sửa từng dòng qua từng lần nhập.
   if (req.user?.scope !== "ALL") {
     const outOfScope = transfers
-      .filter((t) => t.fromUserId !== req.user?.id && t.toUserId !== req.user?.id)
+      .filter((t) => t.fromUserId !== req.user?.id)
       .map((t) => `${shopById.get(t.fromUserId)?.name ?? t.fromUserId} → ${shopById.get(t.toUserId)?.name ?? t.toUserId}`);
     if (outOfScope.length > 0) {
       const shown = [...new Set(outOfScope)];
       throw new HttpError(
         403,
-        `Bạn chỉ nhập được phiếu điều chuyển có quán của mình ở một đầu. Không nhận: ${shown.slice(0, 10).join("; ")}` +
+        `Bạn chỉ nhập được phiếu điều chuyển do quán mình gửi đi. Không nhận: ${shown.slice(0, 10).join("; ")}` +
           `${shown.length > 10 ? ` và ${shown.length - 10} cặp quán nữa` : ""}.`,
       );
     }
@@ -369,20 +365,24 @@ materialTransfersRouter.post("/bulk-import", requirePermission("MATERIAL_TRANSFE
     { timeout: 30000 },
   );
 
-  // 7. Cảnh báo Check Cost — một query cho cả lô, HAI cặp mỗi phiếu (quán gửi và quán nhận).
-  const affected = await findCostChecksUsingPeriodRecords(
-    transfers.flatMap((t) => [
-      { shopUserId: t.fromUserId, at: t.transferAt },
-      { shopUserId: t.toUserId, at: t.transferAt },
-    ]),
-  );
+  // 7. Phiếu tạo ra đều CHỜ NHẬN nên chưa vào Check Cost nào (cảnh báo nằm ở bước xác nhận). Báo từng
+  //    quán nhận — sau commit, không await.
+  if (req.user) {
+    const actor = req.user;
+    const createdRows = await prisma.materialTransfer.findMany({
+      where: { code: { in: codes } },
+      select: { id: true, code: true, fromUserId: true, toUserId: true, fromUser: { select: { name: true } }, toUser: { select: { name: true } } },
+    });
+    for (const row of createdRows) materialTransferNotifications.created(row, actor);
+  }
 
-  res.status(201).json({ created: transfers.length, codes, affectedCostChecks: affected, duplicates: [] });
+  res.status(201).json({ created: transfers.length, codes, affectedCostChecks: [], duplicates: [] });
 });
 
-// Cần MATERIAL_TRANSFERS.EDIT. Phiếu điều chuyển không liên kết trực tiếp tới
-// Check Cost — tìm phiếu bị ảnh hưởng dựa trên CẢ quán gửi lẫn quán nhận (mỗi bên đều có thể đã
-// dùng phiếu này khi tính Check Cost của họ) + thời điểm điều chuyển TRƯỚC khi sửa.
+/**
+ * Sửa phiếu GỬI (cần MATERIAL_TRANSFERS.EDIT) — chỉ khi còn CHỜ NHẬN. Phiếu chờ chưa vào Check Cost nên
+ * không có gì để cảnh báo. Phiếu xong thì SL gửi đã chốt; số còn sửa được là SL nhận (`PUT /:id/received`).
+ */
 materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
   const id = req.params.id as string;
   const data = materialTransferCreateSchema.parse(req.body);
@@ -395,10 +395,14 @@ materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
     },
   });
   if (!existing) throw new HttpError(404, NOT_FOUND_MESSAGE);
-  // Chốt cả phiếu CŨ lẫn dữ liệu MỚI: chỉ chốt phiếu cũ thì quán sửa phiếu của mình thành phiếu giữa
-  // hai quán khác được, và sau đó chính nó cũng không còn thấy phiếu đó nữa.
   assertInScope([existing.fromUserId, existing.toUserId], req.user, NOT_FOUND_MESSAGE);
-  assertTransferWritable(data.fromUserId, data.toUserId, req.user);
+  if (existing.status !== "PENDING") {
+    throw new HttpError(409, "Phiếu đã hoàn thành — không sửa được số gửi, chỉ sửa được số nhận");
+  }
+  // Chốt cả phiếu CŨ lẫn dữ liệu MỚI: chỉ chốt phiếu cũ thì quán đổi phiếu của mình thành phiếu quán
+  // khác gửi được, và sau đó chính nó cũng không còn sửa được nữa.
+  assertSender(existing.fromUserId, req.user);
+  assertSender(data.fromUserId, req.user);
 
   const items = await subtractTareWeightOnChanged(data.items, existing.items);
 
@@ -414,8 +418,6 @@ materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
   const existingFinishedIds = new Set(existing.finishedItems.map((it) => it.finishedGoodItemId));
   await assertPreparedItemsOnly(finishedIds.filter((fgId) => !existingFinishedIds.has(fgId)));
   await assertAddedItemsInShopMenu(data.fromUserId, finishedIds, [...existingFinishedIds]);
-
-  const affectedCostChecks = await findCostChecksUsingPeriodRecord([existing.fromUserId, existing.toUserId], existing.transferAt);
 
   const item = await prisma.$transaction(async (tx) => {
     await tx.materialTransferItem.deleteMany({ where: { materialTransferId: id } });
@@ -458,12 +460,27 @@ materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
     return tx.materialTransfer.findUniqueOrThrow({ where: { id }, include: detailInclude });
   });
 
+  res.json({ ...item, affectedCostChecks: [] });
+});
+
+/** Quán NHẬN (hoặc phạm vi ALL, nhận hộ) xác nhận SL thực nhận → phiếu hoàn thành. Xem `saveReceived`. */
+materialTransfersRouter.post("/:id/receive", requirePermission("MATERIAL_TRANSFERS", "RECEIVE"), async (req, res) => {
+  const data = materialTransferReceiveSchema.parse(req.body);
+  const { item, mismatchCount, affectedCostChecks } = await saveReceived(req.params.id as string, data, req.user, "receive");
+  if (req.user) materialTransferNotifications.received(item, mismatchCount, req.user);
+  res.json({ ...item, affectedCostChecks });
+});
+
+/** Phạm vi ALL sửa SL nhận của phiếu ĐÃ XONG. Không báo lại quán — y như admin sửa SL nhận ở order nội bộ. */
+materialTransfersRouter.put("/:id/received", requirePermission("MATERIAL_TRANSFERS", "RECEIVE"), async (req, res) => {
+  const data = materialTransferReceiveSchema.parse(req.body);
+  const { item, affectedCostChecks } = await saveReceived(req.params.id as string, data, req.user, "edit");
   res.json({ ...item, affectedCostChecks });
 });
 
 /**
- * Xoá hẳn phiếu điều chuyển. Phiếu thuộc CẢ HAI quán nên phạm vi chốt như PUT, và Check Cost của cả
- * hai quán có kỳ chứa `transferAt` đều bị ảnh hưởng (mất "Xuất" bên gửi, mất "Nhận" bên nhận).
+ * Xoá hẳn phiếu điều chuyển. Phiếu chờ: quán gửi hoặc phạm vi ALL. Phiếu xong: chỉ phạm vi ALL, và Check
+ * Cost của cả hai quán có kỳ chứa `transferAt` đều bị ảnh hưởng (mất "Xuất" bên gửi, mất "Nhận" bên nhận).
  *
  * Cố ý KHÔNG gỡ hàng/món đã gán cho quán nhận: quán đó có thể đã kiểm kê hàng ấy, gỡ ra là phiếu kiểm
  * thôi hiện dòng và Check Cost tính tồn bằng 0 — xem "Ẩn một hàng hoá khỏi quán KHÔNG phải bỏ qua".
@@ -473,8 +490,17 @@ materialTransfersRouter.delete("/:id", requirePermission("MATERIAL_TRANSFERS"), 
   const existing = await prisma.materialTransfer.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, NOT_FOUND_MESSAGE);
   assertInScope([existing.fromUserId, existing.toUserId], req.user, NOT_FOUND_MESSAGE);
+  if (existing.status === "COMPLETED" && req.user?.scope !== "ALL") {
+    throw new HttpError(403, "Phiếu đã hoàn thành — chỉ admin/kế toán xoá được");
+  }
+  // Phiếu chờ: chỉ quán GỬI (người lập) xoá — quán nhận không được xoá phiếu thay cho bước xác nhận.
+  assertSender(existing.fromUserId, req.user);
 
-  const affectedCostChecks = await findCostChecksUsingPeriodRecord([existing.fromUserId, existing.toUserId], existing.transferAt);
+  // Chỉ phiếu đã xong mới nằm trong Check Cost.
+  const affectedCostChecks =
+    existing.status === "COMPLETED"
+      ? await findCostChecksUsingPeriodRecord([existing.fromUserId, existing.toUserId], existing.transferAt)
+      : [];
   await prisma.materialTransfer.delete({ where: { id } });
 
   res.json({ affectedCostChecks });

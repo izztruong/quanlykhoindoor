@@ -1,6 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardTitle } from "@/components/ui/Card";
 import { DateTimeField } from "@/components/ui/DateTimeField";
@@ -15,7 +15,7 @@ import { useProductSupplierPrices } from "@/hooks/useProductSupplierPrices";
 import { useCreateMaterialTransfer, useUpdateMaterialTransfer } from "@/hooks/useMaterialTransfers";
 import { useCan } from "@/lib/permissions";
 import { filterSuggestions } from "@/lib/searchSuggestions";
-import { colors, spacing } from "@/lib/theme";
+import { colors, fontSize, spacing } from "@/lib/theme";
 import type { FinishedGoodItem, MaterialTransfer, Product } from "@/types";
 
 interface Row { product: Product; wholeQuantity: string; looseQuantity: string; supplierId: string; supplierName?: string; costPrice: string; note: string }
@@ -54,9 +54,10 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
   );
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  // Phiếu buộc phải có quán mình ở một đầu khi không có phạm vi mọi quán — điền sẵn đầu GỬI lúc form
-  // còn trống, vẫn đổi sang đầu nhận được. Server chốt lại luật này.
-  if (!scopeAll && currentUser && !fromUserId && !toUserId) setFromUserId(currentUser.id);
+  // Không có phạm vi mọi quán thì chỉ lập được phiếu do quán mình GỬI (quán nhận xác nhận số ở trang chi
+  // tiết) — khoá ô "Quán gửi" về chính mình. Server chốt lại luật này (assertSender).
+  const lockFrom = !scopeAll;
+  if (lockFrom && currentUser && !fromUserId) setFromUserId(currentUser.id);
   const pending = create.isPending || update.isPending || saved;
   const allowed = can("MATERIAL_TRANSFERS", existing ? "EDIT" : "ADD");
   const queries = [users, products, prices];
@@ -80,6 +81,7 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
     setError("");
     if (!fromUserId || !toUserId) return setError("Vui lòng chọn quán gửi và quán nhận.");
     if (fromUserId === toUserId) return setError("Quán gửi và quán nhận phải khác nhau.");
+    if (lockFrom && fromUserId !== currentUser?.id) return setError("Bạn chỉ lập được phiếu điều chuyển do quán mình gửi đi.");
     if (!rows.length && !finishedRows.length) return setError("Vui lòng thêm ít nhất 1 dòng nguyên liệu hoặc đồ thành phẩm.");
     for (const row of finishedRows) {
       const qty = optionalNumber(row.quantity);
@@ -96,14 +98,8 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
         supplierId: r.supplierId || undefined, costPrice: optionalNumber(r.costPrice), note: r.note || undefined })),
       finishedItems: finishedRows.map((r) => ({ finishedGoodItemId: r.item.id, quantity: optionalNumber(r.quantity)!, note: r.note || undefined })),
     };
-    if (existing) update.mutate(payload, { onSuccess: (updated) => {
-      setSaved(true);
-      const done = () => router.replace(`/material-transfers/${updated.id}`);
-      if (updated.affectedCostChecks.length) {
-        Alert.alert("Đã lưu phiếu", `Phiếu này đã được dùng để tính các phiếu Check Cost sau — số liệu các phiếu đó CHƯA được cập nhật, vui lòng tạo lại nếu cần: ${updated.affectedCostChecks.map((c) => c.code).join(", ")}`,
-          [{ text: "Đã hiểu", onPress: done }], { cancelable: false });
-      } else done();
-    } });
+    // Chỉ sửa được phiếu CHỜ NHẬN, mà phiếu chờ chưa vào Check Cost — không có gì để cảnh báo.
+    if (existing) update.mutate(payload, { onSuccess: (updated) => { setSaved(true); router.replace(`/material-transfers/${updated.id}`); } });
     else create.mutate(payload, { onSuccess: (created) => { setSaved(true); router.replace(`/material-transfers/${created.id}`); } });
   }
 
@@ -113,8 +109,9 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
       <Screen>
         {lookupError && <><ErrorState message={lookupError.message} /><Button title="Tải lại danh mục" onPress={() => queries.forEach((q) => q.refetch())} /></>}
         <Card><CardBody style={{ paddingTop: spacing.lg, gap: spacing.lg }}>
-          <Select label="Quán gửi" required value={fromUserId} options={shopOptions} onChange={setFromUserId} />
-          <Select label="Quán nhận" required value={toUserId} options={shopOptions} onChange={setToUserId} />
+          <Select label="Quán gửi" required disabled={lockFrom} value={fromUserId} options={shopOptions} onChange={setFromUserId} />
+          <Select label="Quán nhận" required value={toUserId} options={shopOptions.filter((o) => o.value !== fromUserId)} onChange={setToUserId} />
+          <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>Lưu xong, quán nhận xác nhận số lượng thực nhận thì phiếu mới hoàn thành và được tính vào Check Cost.</Text>
           <DateTimeField label="Thời gian điều chuyển" value={transferAt} onChange={setTransferAt} />
           <Input label="Ghi chú" value={note} onChangeText={setNote} multiline />
         </CardBody></Card>

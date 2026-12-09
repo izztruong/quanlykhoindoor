@@ -19,5 +19,16 @@ export default function EditMaterialTransferPage({ params }: { params: Promise<{
     );
   }
 
+  // Phiếu đã hoàn thành thì số gửi đã chốt (server trả 409) — chỉ còn "Sửa số nhận" ở trang chi tiết.
+  if (transfer.status === "COMPLETED") {
+    return (
+      <Card>
+        <CardBody className="text-sm text-slate-500">
+          Phiếu {transfer.code} đã hoàn thành nên không sửa được số gửi. Admin/kế toán sửa số nhận ở trang chi tiết phiếu.
+        </CardBody>
+      </Card>
+    );
+  }
+
   return <MaterialTransferFormClient existing={transfer} />;
 }

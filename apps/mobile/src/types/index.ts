@@ -512,7 +512,13 @@ export interface MaterialTransferItemRow {
   supplier?: Supplier | null;
   costPrice?: string | number | null;
   note?: string | null;
+  /** SL quán nhận xác nhận — null khi phiếu còn chờ nhận. Check Cost đọc số này, không đọc SL gửi. */
+  receivedWholeQuantity?: string | number | null;
+  receivedLooseQuantity?: string | number | null;
 }
+
+/** PENDING = quán gửi đã lập, chờ quán nhận xác nhận SL; COMPLETED = đã nhận, mới vào Check Cost. */
+export type MaterialTransferStatus = "PENDING" | "COMPLETED";
 
 export interface MaterialTransfer {
   id: string;
@@ -523,6 +529,9 @@ export interface MaterialTransfer {
   toUser: { id: string; name: string };
   transferAt: string;
   note?: string | null;
+  status: MaterialTransferStatus;
+  receivedAt?: string | null;
+  receivedBy?: { id: string; name: string } | null;
   createdBy?: { id: string; name: string } | null;
   createdAt: string;
   items?: MaterialTransferItemRow[];
@@ -535,6 +544,7 @@ export interface MaterialTransferFinishedItemRow {
   finishedGoodItemId: string;
   finishedGoodItem: FinishedGoodItem;
   quantity: string | number;
+  receivedQuantity?: string | number | null;
   note?: string | null;
 }
 

@@ -76,6 +76,11 @@ const internalOrderStatusLabel: Record<string, string> = {
   CANCELLED: "Đã huỷ",
 };
 
+const materialTransferStatusLabel: Record<string, string> = {
+  PENDING: "Chờ quán nhận",
+  COMPLETED: "Hoàn thành",
+};
+
 const productTypeLabel: Record<string, string> = {
   NVL: "Nguyên vật liệu",
   NVL_TIEU_HAO: "Nguyên vật liệu tiêu hao",
@@ -118,6 +123,7 @@ export const labels = {
   salesOrderStatus: (v: string) => salesOrderStatusLabel[v] ?? v,
   bakeryOrderStatus: (v: string) => bakeryOrderStatusLabel[v] ?? v,
   internalOrderStatus: (v: string) => internalOrderStatusLabel[v] ?? v,
+  materialTransferStatus: (v: string) => materialTransferStatusLabel[v] ?? v,
   productType: (v: string) => productTypeLabel[v] ?? v,
   finishedGoodCategory: (v: string) => finishedGoodCategoryLabel[v] ?? v,
   shiftExpenseType: (v: string) => shiftExpenseTypeLabel[v] ?? v,
@@ -129,6 +135,7 @@ export const PRODUCT_TYPE_OPTIONS = Object.entries(productTypeLabel).map(([value
 export const FINISHED_GOOD_CATEGORY_OPTIONS = Object.entries(finishedGoodCategoryLabel).map(([value, label]) => ({ value, label }));
 export const BAKERY_ORDER_STATUS_OPTIONS = Object.entries(bakeryOrderStatusLabel).map(([value, label]) => ({ value, label }));
 export const INTERNAL_ORDER_STATUS_OPTIONS = Object.entries(internalOrderStatusLabel).map(([value, label]) => ({ value, label }));
+export const MATERIAL_TRANSFER_STATUS_OPTIONS = Object.entries(materialTransferStatusLabel).map(([value, label]) => ({ value, label }));
 export const SHIFT_EXPENSE_TYPE_OPTIONS = Object.entries(shiftExpenseTypeLabel).map(([value, label]) => ({ value, label }));
 export const OTHER_EXPENSE_CATEGORY_OPTIONS = Object.entries(otherExpenseCategoryLabel).map(([value, label]) => ({ value, label }));
 
