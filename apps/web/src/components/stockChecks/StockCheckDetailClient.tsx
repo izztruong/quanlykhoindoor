@@ -7,13 +7,14 @@ import { rememberedListUrl } from "@/hooks/useListUrlState";
 import { useDeleteStockCheck, useStockCheck } from "@/hooks/useStockChecks";
 import { ApiError } from "@/lib/api-client";
 import { sanitizeExcelRow } from "@/lib/excelExport";
-import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatNumber, labels, PRODUCT_TYPE_OPTIONS } from "@/lib/format";
 import { useCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { Download, Pencil, Trash2 } from "lucide-react";
 import ExcelJS from "exceljs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { StockCheckItemRow } from "@/types";
 
 const TEMPLATE_HEADER = [
   "Tên NL",
@@ -39,6 +40,92 @@ function lineAmount(quantity?: string | number | null, price?: string | number |
   return qty * unitPrice;
 }
 
+function materialLineAmount(item: StockCheckItemRow): number {
+  return lineAmount(item.wholeQuantity, item.wholePrice) + lineAmount(item.looseQuantity, item.loosePrice);
+}
+
+/** Chia dòng nguyên liệu theo loại hàng hoá, đúng thứ tự nhóm của form kiểm kê; bỏ nhóm rỗng. */
+function groupByProductType(items: StockCheckItemRow[]) {
+  const groups = PRODUCT_TYPE_OPTIONS.map(({ value, label }) => ({ key: value, label, items: [] as StockCheckItemRow[] }));
+  for (const item of items) {
+    let group = groups.find((g) => g.key === item.product.type);
+    // Loại lạ (server thêm enum mà web chưa biết) vẫn phải hiện, không được rơi mất dòng.
+    if (!group) {
+      group = { key: item.product.type, label: labels.productType(item.product.type), items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups
+    .filter((g) => g.items.length > 0)
+    .map((g) => ({ ...g, total: g.items.reduce((sum, item) => sum + materialLineAmount(item), 0) }));
+}
+
+function MaterialTable({ title, items, total }: { title: string; items: StockCheckItemRow[]; total: number }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <span className="text-sm text-slate-500">{items.length} dòng</span>
+      </CardHeader>
+      <CardBody className="overflow-x-auto p-0">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-xs font-medium uppercase text-slate-500">
+              <th className="border border-slate-200 px-5 py-2">Tên NL</th>
+              <th className="border border-slate-200 px-5 py-2">Đơn vị</th>
+              <th className="border border-slate-200 px-5 py-2">SL chẵn</th>
+              <th className="border border-slate-200 px-5 py-2 text-right">Giá chẵn</th>
+              <th className="border border-slate-200 px-5 py-2 text-right">T.tiền chẵn</th>
+              <th className="border border-slate-200 px-5 py-2">SL lẻ</th>
+              <th className="border border-slate-200 px-5 py-2 text-right">Giá lẻ</th>
+              <th className="border border-slate-200 px-5 py-2 text-right">T.tiền lẻ</th>
+              <th className="border border-slate-200 px-5 py-2">Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id}>
+                <td className="border border-slate-200 px-5 py-2">{item.product.name}</td>
+                <td className="border border-slate-200 px-5 py-2">{item.product.unit?.name}</td>
+                <td className="border border-slate-200 px-5 py-2">{item.wholeQuantity != null ? formatNumber(item.wholeQuantity) : "-"}</td>
+                <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
+                  {item.wholePrice != null ? formatCurrency(item.wholePrice) : "-"}
+                </td>
+                <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
+                  {formatCurrency(lineAmount(item.wholeQuantity, item.wholePrice))}
+                </td>
+                <td className="border border-slate-200 px-5 py-2">
+                  {item.looseQuantity != null
+                    ? `${formatNumber(item.looseQuantity)}${item.product.recipeUnit?.name ? ` ${item.product.recipeUnit.name}` : ""}`
+                    : "-"}
+                </td>
+                <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
+                  {item.loosePrice != null ? formatCurrency(item.loosePrice) : "-"}
+                </td>
+                <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
+                  {formatCurrency(lineAmount(item.looseQuantity, item.loosePrice))}
+                </td>
+                <td className="border border-slate-200 px-5 py-2">{item.note || "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="bg-slate-50 font-semibold text-slate-700">
+              <td colSpan={7} className="border border-slate-200 px-5 py-2 text-right">
+                Tổng tiền {title.toLowerCase()} (chẵn + lẻ)
+              </td>
+              <td colSpan={2} className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
+                {formatCurrency(total)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </CardBody>
+    </Card>
+  );
+}
+
 export function StockCheckDetailClient({ id }: { id: string }) {
   const { data: currentUser } = useCurrentUser();
   const { data: check, isLoading } = useStockCheck(id);
@@ -59,10 +146,8 @@ export function StockCheckDetailClient({ id }: { id: string }) {
     return <p className="text-slate-400">Đang tải...</p>;
   }
 
-  const materialTotal = (check.items ?? []).reduce(
-    (sum, item) => sum + lineAmount(item.wholeQuantity, item.wholePrice) + lineAmount(item.looseQuantity, item.loosePrice),
-    0,
-  );
+  const materialGroups = groupByProductType(check.items ?? []);
+  const materialTotal = materialGroups.reduce((sum, g) => sum + g.total, 0);
   const finishedTotal = (check.finishedItems ?? []).reduce((sum, item) => sum + lineAmount(item.quantity, item.price), 0);
 
   async function exportData() {
@@ -141,73 +226,20 @@ export function StockCheckDetailClient({ id }: { id: string }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Nguyên liệu</CardTitle>
-            </CardHeader>
-            <CardBody className="overflow-x-auto p-0">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="text-left text-xs font-medium uppercase text-slate-500">
-                    <th className="border border-slate-200 px-5 py-2">Tên NL</th>
-                    <th className="border border-slate-200 px-5 py-2">Đơn vị</th>
-                    <th className="border border-slate-200 px-5 py-2">SL chẵn</th>
-                    <th className="border border-slate-200 px-5 py-2 text-right">Giá chẵn</th>
-                    <th className="border border-slate-200 px-5 py-2 text-right">T.tiền chẵn</th>
-                    <th className="border border-slate-200 px-5 py-2">SL lẻ</th>
-                    <th className="border border-slate-200 px-5 py-2 text-right">Giá lẻ</th>
-                    <th className="border border-slate-200 px-5 py-2 text-right">T.tiền lẻ</th>
-                    <th className="border border-slate-200 px-5 py-2">Ghi chú</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(check.items ?? []).map((item) => (
-                    <tr key={item.id}>
-                      <td className="border border-slate-200 px-5 py-2">{item.product.name}</td>
-                      <td className="border border-slate-200 px-5 py-2">{item.product.unit?.name}</td>
-                      <td className="border border-slate-200 px-5 py-2">{item.wholeQuantity != null ? formatNumber(item.wholeQuantity) : "-"}</td>
-                      <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
-                        {item.wholePrice != null ? formatCurrency(item.wholePrice) : "-"}
-                      </td>
-                      <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
-                        {formatCurrency(lineAmount(item.wholeQuantity, item.wholePrice))}
-                      </td>
-                      <td className="border border-slate-200 px-5 py-2">
-                        {item.looseQuantity != null
-                          ? `${formatNumber(item.looseQuantity)}${item.product.recipeUnit?.name ? ` ${item.product.recipeUnit.name}` : ""}`
-                          : "-"}
-                      </td>
-                      <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
-                        {item.loosePrice != null ? formatCurrency(item.loosePrice) : "-"}
-                      </td>
-                      <td className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
-                        {formatCurrency(lineAmount(item.looseQuantity, item.loosePrice))}
-                      </td>
-                      <td className="border border-slate-200 px-5 py-2">{item.note || "-"}</td>
-                    </tr>
-                  ))}
-                  {(check.items ?? []).length === 0 && (
-                    <tr>
-                      <td className="border border-slate-200 px-5 py-3 text-slate-400" colSpan={9}>
-                        Không có dòng nguyên liệu nào.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-slate-50 font-semibold text-slate-700">
-                    <td colSpan={7} className="border border-slate-200 px-5 py-2 text-right">
-                      Tổng cộng (chẵn + lẻ)
-                    </td>
-                    <td colSpan={2} className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
-                      {formatCurrency(materialTotal)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </CardBody>
-          </Card>
+        <div className="flex min-w-0 flex-col gap-4">
+          {materialGroups.map((group) => (
+            <MaterialTable key={group.key} title={group.label} items={group.items} total={group.total} />
+          ))}
+          {materialGroups.length === 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Nguyên liệu</CardTitle>
+              </CardHeader>
+              <CardBody>
+                <p className="text-sm text-slate-400">Không có dòng nguyên liệu nào.</p>
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -251,7 +283,7 @@ export function StockCheckDetailClient({ id }: { id: string }) {
                 <tfoot>
                   <tr className="bg-slate-50 font-semibold text-slate-700">
                     <td colSpan={4} className="border border-slate-200 px-5 py-2 text-right">
-                      Tổng cộng
+                      Tổng tiền đồ thành phẩm
                     </td>
                     <td colSpan={2} className="whitespace-nowrap border border-slate-200 px-5 py-2 text-right">
                       {formatCurrency(finishedTotal)}
@@ -268,6 +300,29 @@ export function StockCheckDetailClient({ id }: { id: string }) {
             <CardTitle>Thông tin chung</CardTitle>
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium text-slate-600">Tổng tiền theo loại</label>
+              <table className="w-full border-collapse text-sm">
+                <tbody>
+                  {materialGroups.map((group) => (
+                    <tr key={group.key}>
+                      <td className="border border-slate-200 px-3 py-1.5 text-slate-600">{group.label}</td>
+                      <td className="whitespace-nowrap border border-slate-200 px-3 py-1.5 text-right">{formatCurrency(group.total)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="border border-slate-200 px-3 py-1.5 text-slate-600">Đồ thành phẩm</td>
+                    <td className="whitespace-nowrap border border-slate-200 px-3 py-1.5 text-right">{formatCurrency(finishedTotal)}</td>
+                  </tr>
+                  <tr className="bg-slate-50 font-semibold text-slate-800">
+                    <td className="border border-slate-200 px-3 py-1.5">Tổng cả phiếu</td>
+                    <td className="whitespace-nowrap border border-slate-200 px-3 py-1.5 text-right">
+                      {formatCurrency(materialTotal + finishedTotal)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium text-slate-600">Thời gian kiểm</label>
               <p className="text-sm font-medium text-slate-800">{formatDateTime(check.checkedAt)}</p>

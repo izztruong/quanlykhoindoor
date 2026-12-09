@@ -47,6 +47,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Chi tiết phiếu kiểm kê: tách bảng nguyên liệu theo loại hàng hoá, mỗi bảng một dòng tổng tiền — CHƯA lên `staging`/`main`, chỉ web
+Thêm khối "Tổng tiền theo loại" + tổng cả phiếu ở cột phải. Excel xuất giữ nguyên (cùng bố cục mẫu nhập).
+Đã bấm thử headless trên `kho_dev_copy`.
+
 ### Giá nhập chỉ cho quyền "Giá theo NCC"; phiếu nhập chỉ cần số lượng (trống giá → giá NCC → 0) — CHƯA lên `staging`/`main`
 Áp ở phiếu nhập kho (danh sách, chi tiết, form, Excel, app), bảng giá NCC, Tổng hợp đặt NCC; KHÔNG áp ở Invoice và Order bánh.
 Đã thử: 22 ca curl + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
