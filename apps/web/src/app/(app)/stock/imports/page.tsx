@@ -13,6 +13,7 @@ import { useStockImports } from "@/hooks/useStockImports";
 import { useCurrentUser } from "@/lib/auth";
 import { formatCurrency, formatDateTime, labels } from "@/lib/format";
 import { totalExportAmount } from "@/lib/stockImportExport";
+import { withVat } from "@/lib/vat";
 import { hasScopeAll, useCan } from "@/lib/permissions";
 import type { StockImport } from "@/types";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -77,6 +78,12 @@ export default function StockImportsPage() {
         header: "Tổng tiền vốn",
         accessorFn: (row) => formatCurrency(row.items.reduce((sum, it) => sum + Number(it.costAmount), 0)),
         id: "total",
+      },
+      {
+        // VAT% chốt trên từng dòng lúc lập phiếu; làm tròn từng dòng như "Tổng tiền có VAT" ở trang chi tiết.
+        header: "Tổng tiền vốn VAT",
+        accessorFn: (row) => formatCurrency(row.items.reduce((sum, it) => sum + withVat(it.costAmount, it.vatPercent), 0)),
+        id: "totalVat",
       },
       {
         // Giá xuất = giá vốn HIỆN TẠI của hàng hoá, đọc lúc xem — xem lib/stockImportExport.ts.
@@ -180,11 +187,15 @@ export default function StockImportsPage() {
         </CardHeader>
         <CardBody className="p-0">
           <DataTable columns={columns} data={data?.items ?? []} isLoading={isLoading} />
-          {/* Cộng cột "Tổng tiền vốn" / "Tổng tiền xuất" của CẢ bộ lọc (server cộng), không phải của 20 dòng đang xem. */}
+          {/* Cộng cột "Tổng tiền vốn" / "Tổng tiền vốn VAT" / "Tổng tiền xuất" của CẢ bộ lọc (server cộng), không phải của 20 dòng đang xem. */}
           <div className="flex flex-col items-end gap-1 border-t border-slate-200 bg-slate-50 px-3 py-2 text-sm">
             <div className="flex gap-3">
               <span className="font-medium text-slate-500">Tổng tiền (theo bộ lọc)</span>
               <span className="font-semibold text-slate-800">{formatCurrency(data?.sumCostAmount ?? 0)}</span>
+            </div>
+            <div className="flex gap-3">
+              <span className="font-medium text-slate-500">Tổng tiền vốn VAT (theo bộ lọc)</span>
+              <span className="font-semibold text-slate-800">{formatCurrency(data?.sumCostAmountVat ?? 0)}</span>
             </div>
             <div className="flex gap-3" title="Theo giá vốn hiện tại của hàng hoá trong danh mục">
               <span className="font-medium text-slate-500">Tổng tiền xuất (theo bộ lọc)</span>

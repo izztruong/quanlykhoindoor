@@ -114,6 +114,24 @@ async function sumExportAmount(where: Prisma.StockImportWhereInput): Promise<num
   return Math.round(total * 100) / 100;
 }
 
+/**
+ * Dòng "Tổng tiền vốn VAT" dưới danh sách: Σ thành tiền có VAT của CẢ bộ lọc. VAT% đọc từ DÒNG phiếu (đã
+ * chốt lúc lập), không đọc danh mục. Làm tròn TỪNG DÒNG tới đồng rồi mới cộng — y như `withVat` ở
+ * `web/src/lib/vat.ts` mà cột từng phiếu và trang chi tiết dùng — để tổng theo bộ lọc khớp tuyệt đối với
+ * cộng tay các phiếu (gộp theo mức VAT rồi làm tròn một lần sẽ lệch vài đồng). Cùng `where` của danh sách.
+ */
+async function sumCostAmountVat(where: Prisma.StockImportWhereInput): Promise<number> {
+  const lines = await prisma.stockImportItem.findMany({
+    where: { stockImport: where },
+    select: { costAmount: true, vatPercent: true },
+  });
+  return lines.reduce((sum, line) => {
+    const pct = line.vatPercent == null ? 0 : Number(line.vatPercent);
+    const factor = Number.isFinite(pct) && pct > 0 ? 1 + pct / 100 : 1;
+    return sum + Math.round(Number(line.costAmount) * factor);
+  }, 0);
+}
+
 stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res) => {
   const { warehouseId, supplierId, type } = req.query as Record<string, string>;
   const { from, to } = parseDateRange(req);
@@ -127,7 +145,7 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     transactionAt: from || to ? { gte: from, lte: to } : undefined,
   };
 
-  const [rows, total, sum, exportAmount] = await Promise.all([
+  const [rows, total, sum, exportAmount, costAmountVat] = await Promise.all([
     prisma.stockImport.findMany({
       where,
       orderBy: { transactionAt: "desc" },
@@ -140,6 +158,7 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     // cùng `where` (kể cả phạm vi chủ kho) nên không lộ số của kho quán khác.
     prisma.stockImportItem.aggregate({ where: { stockImport: where }, _sum: { costAmount: true } }),
     sumExportAmount(where),
+    sumCostAmountVat(where),
   ]);
 
   res.json({
@@ -148,6 +167,7 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     page,
     pageSize,
     sumCostAmount: Number(sum._sum.costAmount ?? 0),
+    sumCostAmountVat: costAmountVat,
     sumExportAmount: exportAmount,
   });
 });

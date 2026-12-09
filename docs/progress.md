@@ -47,6 +47,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Phiếu nhập kho: cột "Tổng tiền vốn VAT" + dòng tổng theo bộ lọc — trên `dev`, CHƯA lên staging/main, chỉ web
+VAT% đọc từ dòng phiếu, làm tròn từng dòng như "Tổng tiền có VAT" ở chi tiết. Server thêm `sumCostAmountVat` ở `GET /stock-imports`.
+Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp cộng cột từng phiếu. CHƯA bấm thử trên trình duyệt.
+
 ### Phiếu nhập kho: cột "Giá xuất" / "Tổng tiền xuất" + dòng tổng theo bộ lọc — ĐÃ lên `main` (08/12), chỉ web
 Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt). Server thêm `sumExportAmount` ở `GET /stock-imports`.
 Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp tổng cộng tay (lọc ngày); chụp headless.
