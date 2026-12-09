@@ -47,6 +47,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Nút Xoá cho phiếu kiểm kê quán + phiếu điều chuyển (web + app) — trên `dev`, CHƯA lên staging/main, CHƯA OTA
+Quyền mới `STOCK_CHECKS.DELETE` / `MATERIAL_TRANSFERS.DELETE`: vai trò cũ không tự có, phải tick thêm (admin hệ thống xoá được ngay).
+Đã curl trên `kho_db`: xoá phiếu kiểm thường 200; phiếu làm mốc Check Cost 409 nêu mã; xoá điều chuyển trả Check Cost của cả hai quán; thiếu quyền 403. CHƯA bấm thử web/app.
+
 ### Phiếu nhập kho: cột "Tổng tiền vốn VAT" + dòng tổng theo bộ lọc — trên `dev`, CHƯA lên staging/main, chỉ web
 VAT% đọc từ dòng phiếu, làm tròn từng dòng như "Tổng tiền có VAT" ở chi tiết. Server thêm `sumCostAmountVat` ở `GET /stock-imports`.
 Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp cộng cột từng phiếu. CHƯA bấm thử trên trình duyệt.

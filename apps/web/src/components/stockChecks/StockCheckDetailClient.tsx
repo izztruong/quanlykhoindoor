@@ -3,14 +3,17 @@
 import { BackToListLink } from "@/components/ui/BackToListLink";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
-import { useStockCheck } from "@/hooks/useStockChecks";
+import { rememberedListUrl } from "@/hooks/useListUrlState";
+import { useDeleteStockCheck, useStockCheck } from "@/hooks/useStockChecks";
+import { ApiError } from "@/lib/api-client";
 import { sanitizeExcelRow } from "@/lib/excelExport";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import { useCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { Download, Pencil } from "lucide-react";
+import { Download, Pencil, Trash2 } from "lucide-react";
 import ExcelJS from "exceljs";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 const TEMPLATE_HEADER = [
   "Tên NL",
@@ -39,6 +42,18 @@ function lineAmount(quantity?: string | number | null, price?: string | number |
 export function StockCheckDetailClient({ id }: { id: string }) {
   const { data: currentUser } = useCurrentUser();
   const { data: check, isLoading } = useStockCheck(id);
+  const router = useRouter();
+  const deleteCheck = useDeleteStockCheck();
+
+  function handleDelete() {
+    if (!check) return;
+    if (!window.confirm(`Xoá phiếu kiểm kê ${check.code}? Không khôi phục lại được.`)) return;
+    deleteCheck.mutate(check.id, {
+      // Phiếu đang làm mốc kỳ của Check Cost bị server chặn (409) kèm mã phiếu Check Cost — hiện nguyên câu đó.
+      onSuccess: () => router.replace(rememberedListUrl("/stock-checks")),
+      onError: (err) => alert(err instanceof ApiError ? err.message : "Xoá phiếu thất bại"),
+    });
+  }
 
   if (isLoading || !check) {
     return <p className="text-slate-400">Đang tải...</p>;
@@ -111,6 +126,12 @@ export function StockCheckDetailClient({ id }: { id: string }) {
                 Sửa
               </Button>
             </Link>
+          )}
+          {can(currentUser, "STOCK_CHECKS", "DELETE") && (
+            <Button type="button" variant="danger" size="sm" disabled={deleteCheck.isPending} onClick={handleDelete}>
+              <Trash2 size={14} />
+              Xoá
+            </Button>
           )}
           <Button type="button" variant="secondary" size="sm" onClick={exportData}>
             <Download size={14} />

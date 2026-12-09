@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../config/db";
 import { assertOwner, ownerWhere, requirePermission } from "../../middleware/auth";
 import { generateCode } from "../../utils/codeGenerator";
-import { findCostChecksUsingStockCheck } from "../../utils/costCheckImpact";
+import { findAllCostChecksReferencingStockCheck, findCostChecksUsingStockCheck } from "../../utils/costCheckImpact";
 import { assertCheckedAtNotInFuture, stampStockCheckLateness } from "../../utils/deadlines";
 import { HttpError } from "../../utils/httpError";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
@@ -205,4 +205,29 @@ stockChecksRouter.put("/:id", requirePermission("STOCK_CHECKS"), async (req, res
   });
 
   res.json({ ...item, affectedCostChecks });
+});
+
+/**
+ * Xoá hẳn phiếu kiểm. Phiếu kiểm chỉ đi vào Check Cost theo đường TRỰC TIẾP (mốc đầu/cuối kỳ), nên
+ * thay vì cảnh báo "hãy tạo lại", phiếu còn được Check Cost nào trỏ tới thì CHẶN: xoá mốc đi thì phiếu
+ * Check Cost đó không còn kỳ để tạo lại, và khoá ngoại cũng không cho xoá. Phiếu không làm mốc cho ai
+ * thì không ảnh hưởng số liệu nào.
+ */
+stockChecksRouter.delete("/:id", requirePermission("STOCK_CHECKS"), async (req, res) => {
+  const id = req.params.id as string;
+  const existing = await prisma.stockCheck.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, "Không tìm thấy phiếu kiểm");
+  assertOwner(existing, req.user, "Không tìm thấy phiếu kiểm");
+
+  const referencing = await findAllCostChecksReferencingStockCheck(id);
+  if (referencing.length > 0) {
+    const codes = referencing.map((cc) => (cc.status === "CANCELLED" ? `${cc.code} (đã huỷ)` : cc.code)).join(", ");
+    throw new HttpError(
+      409,
+      `Phiếu kiểm đang là mốc đầu/cuối kỳ của phiếu Check Cost ${codes}. Xoá phiếu Check Cost đó trước rồi mới xoá được phiếu kiểm.`,
+    );
+  }
+
+  await prisma.stockCheck.delete({ where: { id } });
+  res.json({ affectedCostChecks: [] });
 });

@@ -18,6 +18,21 @@ export async function findCostChecksUsingStockCheck(stockCheckId: string): Promi
 }
 
 /**
+ * Như trên nhưng KHÔNG lọc trạng thái: dùng để chặn xoá phiếu kiểm. Phiếu Check Cost đã huỷ vẫn giữ
+ * khoá ngoại `openingStockCheckId`/`closingStockCheckId` (không cascade), nên xoá phiếu kiểm đang được
+ * nó trỏ tới sẽ vỡ ràng buộc — phải xoá phiếu Check Cost đó trước.
+ */
+export async function findAllCostChecksReferencingStockCheck(
+  stockCheckId: string,
+): Promise<(AffectedCostCheck & { status: string })[]> {
+  return prisma.costCheck.findMany({
+    where: { OR: [{ openingStockCheckId: stockCheckId }, { closingStockCheckId: stockCheckId }] },
+    select: { id: true, code: true, status: true },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+/**
  * Phiếu huỷ nguyên liệu/điều chuyển không liên kết trực tiếp tới Check Cost — chúng được gộp vào
  * lúc tính theo kiểu "cùng quán + thời điểm nằm trong khoảng [ngày kiểm đầu kỳ, ngày kiểm cuối kỳ]".
  * userIds: 1 giá trị cho phiếu huỷ (createdById), 2 giá trị cho phiếu điều chuyển (from + to).

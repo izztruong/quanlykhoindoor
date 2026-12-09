@@ -62,3 +62,16 @@ export function useUpdateMaterialTransfer(id: string) {
     },
   });
 }
+
+export function useDeleteMaterialTransfer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ affectedCostChecks: AffectedCostCheck[] }>(`/material-transfers/${id}`),
+    onSuccess: (_result, id) => {
+      // Bỏ hẳn cache chi tiết trước khi làm mới danh sách: invalidate theo tiền tố sẽ refetch luôn phiếu vừa xoá → 404.
+      queryClient.removeQueries({ queryKey: ["material-transfers", id] });
+      queryClient.invalidateQueries({ queryKey: ["material-transfers"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}

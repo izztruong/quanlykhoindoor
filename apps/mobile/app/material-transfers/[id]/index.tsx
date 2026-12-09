@@ -1,9 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Alert } from "react-native";
 import { Card, CardBody, CardTitle } from "@/components/ui/Card";
 import { InfoRow } from "@/components/ui/InfoRow";
 import { Button } from "@/components/ui/Button";
 import { ErrorState, LoadingState, Screen } from "@/components/ui/Screen";
-import { useMaterialTransfer } from "@/hooks/useMaterialTransfers";
+import { useDeleteMaterialTransfer, useMaterialTransfer } from "@/hooks/useMaterialTransfers";
+import { ApiError } from "@/lib/apiClient";
 import { useCan } from "@/lib/permissions";
 import { formatDateVN, formatNumber, formatCurrency } from "@/lib/format";
 import { spacing } from "@/lib/theme";
@@ -14,6 +16,31 @@ export default function TransferDetailScreen() {
   const { can } = useCan();
   const query = useMaterialTransfer(can("MATERIAL_TRANSFERS") ? id ?? "" : "");
   const r = query.data;
+  const deleteTransfer = useDeleteMaterialTransfer();
+
+  function handleDelete(transferId: string, code: string) {
+    Alert.alert("Xoá phiếu điều chuyển", `Xoá phiếu ${code}? Số liệu Check Cost của kỳ liên quan ở cả hai quán sẽ phải tạo lại.`, [
+      { text: "Không", style: "cancel" },
+      {
+        text: "Xoá",
+        style: "destructive",
+        onPress: () =>
+          deleteTransfer.mutate(transferId, {
+            onSuccess: (result) => {
+              router.replace("/material-transfers");
+              if (result.affectedCostChecks.length > 0) {
+                Alert.alert(
+                  "Đã xoá phiếu",
+                  `Phiếu vừa xoá nằm trong kỳ của các phiếu Check Cost đã chốt: ${result.affectedCostChecks.map((cc) => cc.code).join(", ")}. Hãy tạo lại những phiếu đó.`,
+                );
+              }
+            },
+            onError: (err) => Alert.alert("Lỗi", err instanceof ApiError ? err.message : "Xoá phiếu thất bại"),
+          }),
+      },
+    ]);
+  }
+
   return <><Stack.Screen options={{ title: r?.code ?? "Phiếu điều chuyển" }} />
     {!can("MATERIAL_TRANSFERS") ? <ErrorState message="Bạn không có quyền xem phiếu này." /> : query.isLoading ? <LoadingState /> : !r ?
       <ErrorState message={query.error?.message ?? "Không tìm thấy phiếu."} /> :
@@ -43,6 +70,7 @@ export default function TransferDetailScreen() {
           <InfoRow label="Số lượng" value={formatNumber(item.quantity)} />
           <InfoRow label="Ghi chú" value={item.note || "—"} />
         </CardBody></Card>)}
+        {can("MATERIAL_TRANSFERS", "DELETE") && <Button title="Xoá phiếu" variant="danger" fullWidth loading={deleteTransfer.isPending} onPress={() => handleDelete(r.id, r.code)} />}
       </Screen>}
   </>;
 }

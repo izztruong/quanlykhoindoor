@@ -201,6 +201,9 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 
 - Sửa hoặc xoá phiếu ở `stockChecks` | `materialWaste` | `materialTransfers` | `stockImports` →
   **phải gọi** `utils/costCheckImpact` để cảnh báo admin tạo lại phiếu Check Cost bị ảnh hưởng.
+  Riêng **xoá phiếu kiểm thì CHẶN (409)** chứ không cảnh báo, nếu còn phiếu Check Cost nào — kể cả phiếu đã
+  huỷ — lấy nó làm mốc đầu/cuối kỳ (`findAllCostChecksReferencingStockCheck`): khoá ngoại không cascade, và
+  mất mốc thì phiếu Check Cost đó không còn kỳ để tạo lại. Xoá phiếu điều chuyển không gỡ hàng đã gán cho quán nhận.
 - **Phiếu nào được cộng vào cột Nhận / Xuất / Đã huỷ của Check Cost nằm đúng một chỗ: `utils/costCheckSources.ts`**
   — `computeCostCheckReport` và module `costCheckSources` (bấm ô số xem phiếu gốc) cùng gọi. Đổi nguồn thì sửa ở đó;
   viết `where` tại chỗ là danh sách phiếu hiện ra lệch với số trên phiếu. Quy đổi đơn vị thì vẫn chép ở cả hai.

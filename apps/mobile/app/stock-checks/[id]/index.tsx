@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { LatenessDot } from "@/components/deadlines/LatenessDot";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ErrorState, LoadingState, Screen } from "@/components/ui/Screen";
-import { useStockCheck } from "@/hooks/useStockChecks";
+import { useDeleteStockCheck, useStockCheck } from "@/hooks/useStockChecks";
+import { ApiError } from "@/lib/apiClient";
 import { stockCheckTypeLabel } from "@/lib/deadlines";
 import { formatDateVN, formatNumber } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
@@ -16,6 +17,23 @@ export default function StockCheckDetailScreen() {
   const router = useRouter();
   const { can } = useCan();
   const check = useStockCheck(id ?? "");
+  const deleteCheck = useDeleteStockCheck();
+
+  function handleDelete(checkId: string, code: string) {
+    Alert.alert("Xoá phiếu kiểm kê", `Xoá phiếu ${code}? Không khôi phục lại được.`, [
+      { text: "Không", style: "cancel" },
+      {
+        text: "Xoá",
+        style: "destructive",
+        onPress: () =>
+          deleteCheck.mutate(checkId, {
+            onSuccess: () => router.replace("/stock-checks"),
+            // Phiếu đang làm mốc kỳ của Check Cost bị server chặn (409) kèm mã phiếu Check Cost.
+            onError: (err) => Alert.alert("Không xoá được", err instanceof ApiError ? err.message : "Xoá phiếu thất bại"),
+          }),
+      },
+    ]);
+  }
 
   if (check.isLoading) {
     return (
@@ -123,6 +141,16 @@ export default function StockCheckDetailScreen() {
             ))
           )}
         </Card>
+
+        {can("STOCK_CHECKS", "DELETE") ? (
+          <Button
+            title="Xoá phiếu"
+            variant="danger"
+            fullWidth
+            loading={deleteCheck.isPending}
+            onPress={() => handleDelete(data.id, data.code)}
+          />
+        ) : null}
       </Screen>
     </>
   );

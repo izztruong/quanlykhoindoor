@@ -453,3 +453,22 @@ materialTransfersRouter.put("/:id", requirePermission("MATERIAL_TRANSFERS"), asy
 
   res.json({ ...item, affectedCostChecks });
 });
+
+/**
+ * Xoá hẳn phiếu điều chuyển. Phiếu thuộc CẢ HAI quán nên phạm vi chốt như PUT, và Check Cost của cả
+ * hai quán có kỳ chứa `transferAt` đều bị ảnh hưởng (mất "Xuất" bên gửi, mất "Nhận" bên nhận).
+ *
+ * Cố ý KHÔNG gỡ hàng/món đã gán cho quán nhận: quán đó có thể đã kiểm kê hàng ấy, gỡ ra là phiếu kiểm
+ * thôi hiện dòng và Check Cost tính tồn bằng 0 — xem "Ẩn một hàng hoá khỏi quán KHÔNG phải bỏ qua".
+ */
+materialTransfersRouter.delete("/:id", requirePermission("MATERIAL_TRANSFERS"), async (req, res) => {
+  const id = req.params.id as string;
+  const existing = await prisma.materialTransfer.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, NOT_FOUND_MESSAGE);
+  assertInScope([existing.fromUserId, existing.toUserId], req.user, NOT_FOUND_MESSAGE);
+
+  const affectedCostChecks = await findCostChecksUsingPeriodRecord([existing.fromUserId, existing.toUserId], existing.transferAt);
+  await prisma.materialTransfer.delete({ where: { id } });
+
+  res.json({ affectedCostChecks });
+});
