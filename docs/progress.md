@@ -47,7 +47,7 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Chi ngoài: trường "Loại chi" (9 loại cố định) — trên `dev`, CHƯA lên staging/main, CÓ MIGRATION, CHƯA OTA
+### Chi ngoài: trường "Loại chi" (9 loại cố định) — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, CHƯA OTA
 Khoản chi cũ thành "Khác" (DEFAULT của cột). Web + app + Excel (cột 8) bắt buộc chọn; server nhận thiếu vì app cũ.
 Đã thử: migrate deploy DB trắng + drift rỗng; curl + bấm thử headless web trên `kho_dev_copy` (form, lọc, Excel). App: typecheck + bundle, CHƯA thử trên máy.
 
