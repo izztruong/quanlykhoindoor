@@ -7,6 +7,7 @@ import { useProductSupplierPrices } from "@/hooks/useProductSupplierPrices";
 import { useBulkImportStockImports, type StockImportInput, type StockImportDuplicate } from "@/hooks/useStockImports";
 import { ApiError, api } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
+import { exportAmount, exportPrice, totalExportAmount } from "@/lib/stockImportExport";
 import { withVat } from "@/lib/vat";
 import { useCan } from "@/lib/permissions";
 import {
@@ -123,8 +124,15 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
     setMenuOpen(false);
     setExporting(true);
     try {
-      // Xuất theo bộ lọc đang áp, không phải 20 dòng của trang đang xem.
-      const data = await api.get<PagedResult<StockImport>>("/stock-imports", { ...filter, page: 1, pageSize: 500 });
+      // Xuất theo bộ lọc đang áp, không phải 20 dòng của trang đang xem. Server trần 500 phiếu mỗi lượt,
+      // nên lấy lần lượt từng trang tới hết — một lượt 500 là bộ lọc rộng bị cắt cụt mà không ai biết.
+      const all: StockImport[] = [];
+      for (let page = 1; ; page++) {
+        const res = await api.get<PagedResult<StockImport>>("/stock-imports", { ...filter, page, pageSize: 500 });
+        all.push(...res.items);
+        if (res.items.length === 0 || all.length >= res.total) break;
+      }
+      const data = { items: all };
 
       await writeWorkbook(
         [
@@ -134,8 +142,19 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
             name: SHEET.phieu,
             // Cột tham khảo luôn nối SAU khối cột mẫu: phần nhập chỉ đọc đúng `PHIEU_HEADER.length`
             // ô đầu, nên chèn vào giữa (vd cạnh "Mã NCC") là file xuất ra không nhập lại được nữa.
-            header: [...PHIEU_HEADER, "Tên NCC", "Người tạo", "Tổng tiền vốn", "Tổng tiền VAT"],
-            widths: [18, 14, 14, 20, 14, 16, 28, 24, 18, 16, 16],
+            // Đủ các cột của bảng danh sách trên web (Quán, Tổng tiền vốn / vốn VAT / xuất, Chứng từ, Người tạo).
+            header: [
+              ...PHIEU_HEADER,
+              "Quán",
+              "Tên NCC",
+              "Tổng tiền vốn",
+              "Tổng tiền vốn VAT",
+              "Tổng tiền xuất",
+              "Số ảnh chứng từ",
+              "Người tạo",
+              "Ngày lập phiếu",
+            ],
+            widths: [18, 14, 14, 20, 14, 16, 28, 20, 24, 16, 18, 16, 14, 18, 18],
             rows: data.items.map((row) => [
               row.code,
               row.warehouse.code,
@@ -144,11 +163,16 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
               TYPE_LABEL[row.type] ?? row.type,
               FORM_LABEL[row.form] ?? row.form,
               row.note ?? "",
+              row.warehouse?.shopUser?.name ?? row.warehouse?.name ?? "",
               // `supplierId` nullable trong DB (phiếu sinh từ SL nhận của đơn hàng cũ không biết NCC).
               row.supplier?.name ?? "",
-              scopeAll ? (row.createdBy?.name ?? "") : "",
               row.items.reduce((sum, line) => sum + Number(line.costAmount), 0),
               row.items.reduce((sum, line) => sum + withVat(line.costAmount, line.vatPercent), 0),
+              // Giá xuất = giá vốn HIỆN TẠI trong danh mục, đọc lúc xuất — xem lib/stockImportExport.ts.
+              totalExportAmount(row.items),
+              row.imageCount ?? 0,
+              scopeAll ? (row.createdBy?.name ?? "") : "",
+              formatDateTime(row.createdAt),
             ]),
           },
           {
@@ -157,8 +181,21 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
             name: SHEET.dongHang,
             // VAT% là số CHỐT trên dòng phiếu, không phải VAT danh mục hiện hành. Các cột này chỉ để
             // đọc: phần nhập bỏ qua chúng (dòng nhập Excel lấy VAT danh mục qua server).
-            header: [...DONG_HANG_HEADER, "Tên NCC", "Tên hàng hoá", "VAT (%)", "Giá VAT", "Thành tiền", "Thành tiền VAT"],
-            widths: [18, 18, 12, 14, 28, 24, 30, 10, 14, 16, 16],
+            // Đủ các cột của bảng dòng hàng ở trang chi tiết phiếu.
+            header: [
+              ...DONG_HANG_HEADER,
+              "Quán",
+              "Tên NCC",
+              "Tên hàng hoá",
+              "Đơn vị",
+              "VAT (%)",
+              "Giá VAT",
+              "Thành tiền",
+              "Thành tiền VAT",
+              "Giá xuất",
+              "Thành tiền xuất",
+            ],
+            widths: [18, 18, 12, 14, 28, 20, 24, 30, 10, 10, 14, 16, 16, 14, 16],
             rows: data.items.flatMap((row) =>
               row.items.map((line) => [
                 row.code,
@@ -166,12 +203,16 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
                 Number(line.quantity),
                 Number(line.costPrice),
                 line.note ?? "",
+                row.warehouse?.shopUser?.name ?? row.warehouse?.name ?? "",
                 row.supplier?.name ?? "",
                 line.product.name,
+                line.product.unit?.name ?? "",
                 line.vatPercent != null ? Number(line.vatPercent) : "",
                 withVat(line.costPrice, line.vatPercent),
                 Number(line.costAmount),
                 withVat(line.costAmount, line.vatPercent),
+                exportPrice(line),
+                exportAmount(line),
               ]),
             ),
           },

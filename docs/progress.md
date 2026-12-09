@@ -47,6 +47,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Phiếu nhập kho: xuất Excel đủ cột + không cắt ở 500 phiếu — trên `dev`, CHƯA lên staging/main, chỉ web
+Đã bấm thử headless trên `kho_dev_copy` (ép 50 phiếu/lượt): 182 phiếu / 932 dòng, tổng vốn và tổng xuất khớp DB.
+
 ### Chi ngoài: trường "Loại chi" (9 loại cố định) — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, CHƯA OTA
 Khoản chi cũ thành "Khác" (DEFAULT của cột). Web + app + Excel (cột 8) bắt buộc chọn; server nhận thiếu vì app cũ.
 Đã thử: migrate deploy DB trắng + drift rỗng; curl + bấm thử headless web trên `kho_dev_copy` (form, lọc, Excel). App: typecheck + bundle, CHƯA thử trên máy.
