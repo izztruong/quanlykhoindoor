@@ -47,7 +47,7 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### App: ô tìm hàng hoá / đồ thành phẩm mở tấm trượt, hết bị bàn phím che gợi ý — ĐÃ lên `staging` + `main` (11/12), chỉ app, CHƯA thử trên máy, CHƯA OTA
+### App: ô tìm hàng hoá / đồ thành phẩm mở tấm trượt, hết bị bàn phím che gợi ý — ĐÃ lên `staging` + `main` + OTA Android/iOS (11/12), chỉ app, CHƯA thử trên máy
 `stock/ItemAdder` dùng chung cho phiếu điều chuyển (hàng hoá + đồ thành phẩm) và phiếu nhập kho; chọn xong tấm trượt vẫn mở để thêm tiếp.
 Đã kiểm: typecheck + `expo export` Android.
 
