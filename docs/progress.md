@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-09
+Cập nhật: 2026-12-11
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -47,25 +47,29 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### App: ô tìm hàng hoá / đồ thành phẩm mở tấm trượt, hết bị bàn phím che gợi ý — ĐÃ lên `staging` + `main` (11/12), chỉ app, CHƯA thử trên máy, CHƯA OTA
+`stock/ItemAdder` dùng chung cho phiếu điều chuyển (hàng hoá + đồ thành phẩm) và phiếu nhập kho; chọn xong tấm trượt vẫn mở để thêm tiếp.
+Đã kiểm: typecheck + `expo export` Android.
+
 ### Xuất Excel chi tiết phiếu kiểm kê: mỗi bảng một sheet (Tổng hợp, từng loại, Đồ thành phẩm), ô tiền có phân cách nghìn — CHƯA lên `staging`/`main`, chỉ web
 File này không còn nhập lại được ở form (mẫu nhập là file riêng ở form). Đã tải thử headless + đọc lại file trên `kho_dev_copy`.
 
 ### Chi tiết phiếu kiểm kê: tách bảng nguyên liệu theo loại hàng hoá, mỗi bảng một dòng tổng tiền — ĐÃ lên `staging` + `main` (09/12), chỉ web
 Thêm khối "Tổng tiền theo loại" + tổng cả phiếu ở cột phải. Đã bấm thử headless trên `kho_dev_copy`.
 
-### Giá nhập chỉ cho quyền "Giá theo NCC"; phiếu nhập chỉ cần số lượng (trống giá → giá NCC → 0) — ĐÃ lên `staging` + `main` (09/12), CHƯA OTA
+### Giá nhập chỉ cho quyền "Giá theo NCC"; phiếu nhập chỉ cần số lượng (trống giá → giá NCC → 0) — ĐÃ lên `staging` + `main` (09/12), ĐÃ OTA Android/iOS (11/12)
 Áp ở phiếu nhập kho (danh sách, chi tiết, form, Excel, app), bảng giá NCC, Tổng hợp đặt NCC; KHÔNG áp ở Invoice và Order bánh.
-Đã thử: 22 ca curl + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
+Đã thử: 22 ca curl + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, ĐÃ OTA Android/iOS (11/12).
 
-### Phiếu điều chuyển: quán gửi lập → quán nhận xác nhận SL → hoàn thành — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, CHƯA OTA
+### Phiếu điều chuyển: quán gửi lập → quán nhận xác nhận SL → hoàn thành — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, ĐÃ OTA Android/iOS (11/12)
 Phiếu cũ thành "Hoàn thành", SL nhận = SL gửi (Check Cost cũ tính lại ra đúng như code cũ). Web + app + thông báo đẩy 2 loại + MCP.
-Đã thử: migrate deploy DB trắng + drift rỗng; 24 ca curl + lọc nguồn Check Cost + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, CHƯA OTA.
+Đã thử: migrate deploy DB trắng + drift rỗng; 24 ca curl + lọc nguồn Check Cost + bấm thử headless web trên `kho_dev_copy`. App: typecheck + bundle, CHƯA thử trên máy, ĐÃ OTA Android/iOS (11/12).
 **Sau deploy phải tick cho vai trò Quán**: Phiếu điều chuyển → Thêm, Cập nhật, Xoá, Xác nhận nhận hàng (hiện chỉ có Xem).
 
 ### Phiếu nhập kho: xuất Excel đủ cột + không cắt ở 500 phiếu — ĐÃ lên `staging` + `main` (09/12), chỉ web
 Đã bấm thử headless trên `kho_dev_copy` (ép 50 phiếu/lượt): 182 phiếu / 932 dòng, tổng vốn và tổng xuất khớp DB.
 
-### Chi ngoài: trường "Loại chi" (9 loại cố định) — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, CHƯA OTA
+### Chi ngoài: trường "Loại chi" (9 loại cố định) — ĐÃ lên `staging` + `main` (09/12), CÓ MIGRATION, ĐÃ OTA Android/iOS (11/12)
 Khoản chi cũ thành "Khác" (DEFAULT của cột). Web + app + Excel (cột 8) bắt buộc chọn; server nhận thiếu vì app cũ.
 Đã thử: migrate deploy DB trắng + drift rỗng; curl + bấm thử headless web trên `kho_dev_copy` (form, lọc, Excel). App: typecheck + bundle, CHƯA thử trên máy.
 
@@ -75,7 +79,7 @@ Khoản chi cũ thành "Khác" (DEFAULT của cột). Web + app + Excel (cột 8
 ### Phiếu điều chuyển: lọc theo quán gửi và quán nhận (hai ô riêng) — ĐÃ lên `staging` + `main` (09/12), chỉ web, CHƯA bấm thử
 Server nhận `fromUserId` / `toUserId` ở `GET /material-transfers`, AND với phạm vi quán. Đã curl trên `kho_dev_copy` khớp SQL; CHƯA bấm thử.
 
-### Nút Xoá cho phiếu kiểm kê quán + phiếu điều chuyển (web + app) — ĐÃ lên `staging` + `main` (09/12), CHƯA OTA
+### Nút Xoá cho phiếu kiểm kê quán + phiếu điều chuyển (web + app) — ĐÃ lên `staging` + `main` (09/12), ĐÃ OTA Android/iOS (11/12)
 Quyền mới `STOCK_CHECKS.DELETE` / `MATERIAL_TRANSFERS.DELETE`: vai trò cũ không tự có, phải tick thêm (admin hệ thống xoá được ngay).
 Đã curl trên `kho_db`: xoá phiếu kiểm thường 200; phiếu làm mốc Check Cost 409 nêu mã; xoá điều chuyển trả Check Cost của cả hai quán; thiếu quyền 403. CHƯA bấm thử web/app.
 
@@ -87,7 +91,7 @@ VAT% đọc từ dòng phiếu, làm tròn từng dòng như "Tổng tiền có 
 Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt). Server thêm `sumExportAmount` ở `GET /stock-imports`.
 Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp tổng cộng tay (lọc ngày); chụp headless.
 
-### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, CHƯA OTA
+### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, ĐÃ OTA Android/iOS (11/12)
 Module `internalOrders` + Quản trị › Cặp hàng order nội bộ (chỉ web). App: danh sách/đặt/chi tiết + 3 loại thông báo đẩy. Nhận hàng sinh
 phiếu nhập kho bên mua; Check Cost bên bán cộng doanh thu + định mức. **Server lên `main` trước rồi mới OTA.** Đã kiểm: typecheck 3 app, lint,
 `expo export`; migrate DB trắng + 2 DB local, drift rỗng; 48 ca curl + Check Cost hai bên + thông báo; Playwright web. App CHƯA thử trên máy.
@@ -109,11 +113,11 @@ Nút "Xuất Excel" ở trang danh sách, theo bộ lọc đã áp, chỉ phiế
 Server chỉ thêm cờ `?withSpentItems=1` ở `GET /expense-proposals`. Đã kiểm: typecheck + lint, 12 ca script trên hàm dựng dòng
 và file Excel đọc lại, 11 ca curl trên `kho_db` (lọc ngày/quán chi, chỉ phiếu Hoàn thành, phạm vi SELF). Dữ liệu thử đã dọn.
 
-### Order bánh: lọc NHIỀU trạng thái (web ô tick, app chip) — ĐÃ lên `main` (08/12), CHƯA thử trên máy, CHƯA OTA
+### Order bánh: lọc NHIỀU trạng thái (web ô tick, app chip) — ĐÃ lên `main` (08/12), CHƯA thử trên máy, ĐÃ OTA Android/iOS (11/12)
 Server nhận `status=A,B`; tổng hợp / Excel cộng đơn huỷ khi bộ lọc có "Đã huỷ". **Server lên `main` trước rồi mới OTA.**
 Đã kiểm: typecheck 3 app, lint web, `expo export`; curl + hàm cộng trên `kho_dev_copy` khớp SQL; Playwright web (tick 2 ô → 4 đơn, tải lại giữ tick).
 
-### Phiếu điều chuyển chuyển được đồ thành phẩm (chỉ nhóm Thành phẩm) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, CHƯA OTA
+### Phiếu điều chuyển chuyển được đồ thành phẩm (chỉ nhóm Thành phẩm) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, ĐÃ OTA Android/iOS (11/12)
 Server + web + app (form, chi tiết); Check Cost + ô xem phiếu gốc + tool MCP `list_material_transfers`. Excel chưa nhận dòng thành phẩm.
 Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng; 11 ca curl trên `kho_db`,
 Check Cost 2 quán lệch đúng 10 × 500 g, Playwright tạo/sửa phiếu trên web. Đã dọn. Chưa thử app trên máy.
@@ -138,7 +142,7 @@ Chỉ web. Đã kiểm: typecheck + lint web.
 
 ### Invoice processing + cờ "Hộ kinh doanh" trên tài khoản quán — ĐÃ lên `main` (08/12), CHƯA bấm thử trên trình duyệt, có migration
 Trang Quản trị › Invoice processing (quyền mới `INVOICE_PROCESSING`, phải tick cho vai trò không phải admin). Chọn/bỏ NCC trên
-phiếu (bỏ = không tính ở đâu cả). Cờ HKD ở form tạo/sửa tài khoản web + app (app cần OTA). 2 migration. Đã kiểm: typecheck 3 app, lint web; migrate DB trắng + `kho_db`, drift rỗng; curl
+phiếu (bỏ = không tính ở đâu cả). Cờ HKD ở form tạo/sửa tài khoản web + app (app đã OTA 11/12). 2 migration. Đã kiểm: typecheck 3 app, lint web; migrate DB trắng + `kho_db`, drift rỗng; curl
 trên `kho_db` (tổng NCC × quán khớp SQL, PUT user thiếu trường giữ cờ, PUT phiếu lưu đúng); 3 trang web trả 200. Đã dọn.
 
 ### Chi chốt ca: admin sửa được khoản ĐÃ CHI — ĐÃ lên `staging` + `main` + OTA Android/iOS (03/12), CHƯA curl, CHƯA bấm thử
@@ -169,21 +173,21 @@ số trong ngoặc. Tên có size `(L)` cố ý không tách. Server không đ�
 curl import trên `kho_dev_copy` ghi được 18 ô, `ignoredNames` nêu đúng topping khai bỏ qua, topping "Trân châu đen" trùng
 ánh xạ CÓ SẴN nên tự vào món M069. Đã dọn. Còn lại: bấm thử trên trình duyệt.
 
-### Loại hàng hoá "Nguyên vật liệu tiêu hao" (`NVL_TIEU_HAO`) — ĐÃ lên `staging` + `main` (26/11), CHƯA OTA, CHƯA bấm thử
-Không tính vào Check Cost (như Dụng cụ/Khác). Có migration; web + mobile có nhãn và nhóm trong phiếu kiểm/huỷ (mobile cần OTA).
+### Loại hàng hoá "Nguyên vật liệu tiêu hao" (`NVL_TIEU_HAO`) — ĐÃ lên `staging` + `main` (26/11), ĐÃ OTA Android/iOS (11/12), CHƯA bấm thử
+Không tính vào Check Cost (như Dụng cụ/Khác). Có migration; web + mobile có nhãn và nhóm trong phiếu kiểm/huỷ (mobile đã OTA 11/12).
 Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng.
 **26/11 đã nạp prod** 130 NVL (`NVLBANH01–49` → Tiệm bánh; `NVLBEP…` → Bếp nóng TS + MD; Bột mì 11/13, Trứng gà dùng mã
 bánh gán cả 3; Táo dùng `NL83` có sẵn), 12 nhóm, 2 đơn vị, 6 NCC, 52 giá NCC; giá vốn = giá file ÷ 1,08, VAT trống.
 
 ### Phiếu nhập kho: lọc theo NCC (web + app) + ô chọn hàng gõ tìm được (web) — ĐÃ lên `main`, CHƯA bấm thử
 Ô tìm là component chung `ui/SearchSelect` (không dấu, theo từ, ↑/↓/Enter). Đã kiểm: typecheck 3 app, lint, build web,
-`expo export`; curl `?supplierId=` trên `kho_dev_copy` khớp SQL, tài khoản quán chỉ ra phiếu kho mình. Mobile cần OTA.
+`expo export`; curl `?supplierId=` trên `kho_dev_copy` khớp SQL, tài khoản quán chỉ ra phiếu kho mình. Mobile đã OTA 11/12.
 
-### Phiếu nhập kho: VAT% chốt từng dòng + Giá VAT / Thành tiền VAT — ĐÃ lên `staging` + `main` (20/11, migration đã chạy trên prod: 487/1445 dòng nhận 8%), CHƯA OTA, CHƯA bấm thử
+### Phiếu nhập kho: VAT% chốt từng dòng + Giá VAT / Thành tiền VAT — ĐÃ lên `staging` + `main` (20/11, migration đã chạy trên prod: 487/1445 dòng nhận 8%), ĐÃ OTA Android/iOS (11/12), CHƯA bấm thử
 Form tạo/sửa (web), form tạo (app), chi tiết (web + app), Excel xuất, tool MCP `order_lines` (vatPercent,
 unitPriceVat, amountVat, totalAmountVat — đã chạy thử trên `kho_dev_copy`). Có migration (backfill VAT danh mục vào dòng cũ).
 Đã kiểm: typecheck 3 app, lint web, `expo export`; migrate DB trắng + `kho_db` + `kho_dev_copy`, drift rỗng; curl trên
-`kho_dev_copy` (POST/PUT/bulk-import/order bánh, chặn >100%, đổi VAT danh mục không đổi phiếu cũ). Đã dọn. Mobile cần OTA.
+`kho_dev_copy` (POST/PUT/bulk-import/order bánh, chặn >100%, đổi VAT danh mục không đổi phiếu cũ). Đã dọn. Mobile đã OTA 11/12.
 
 ### Check Cost: bấm ô Nhận/Xuất/Đã huỷ xem phiếu gốc + xoá hẳn phiếu — ĐÃ lên `staging` + `main`, CHƯA bấm thử trên trình duyệt
 Web, quán + tiệm bánh; mobile chưa làm. Xem phiếu gốc chỉ quản trị viên (`isSystem`). Đã kiểm: typecheck + lint, refactor bộ lọc
@@ -221,12 +225,12 @@ chung (bỏ muối), menu gán Tiệm bánh; đặt đơn vị công thức Gam 
 gán thêm đúng quán mà bản VAT từng gán (VNP/Xuân La); `NL25` bật lại "Đang dùng" và giờ chỉ gán VNP + Xuân La.
 Giá vốn có VAT của 2 quán nay đi qua nút "Dùng VAT" ở Check Cost. Bản sao lưu trước khi xoá chỉ nằm ở scratchpad máy dev.
 
-### Đồ thành phẩm có cờ "Đang dùng" + ẩn khỏi phiếu kiểm/huỷ, Menu theo quán — ĐÃ lên `staging` + `main`, CHƯA bấm thử, CHƯA OTA
+### Đồ thành phẩm có cờ "Đang dùng" + ẩn khỏi phiếu kiểm/huỷ, Menu theo quán — ĐÃ lên `staging` + `main`, CHƯA bấm thử, ĐÃ OTA Android/iOS (11/12)
 Cột Trạng thái ở danh mục + Excel; trang Menu theo quán ẩn cả hàng hoá ngừng dùng; lưu menu với id đã bị xoá báo rõ thay vì
 "dữ liệu đang được tham chiếu". Có migration. Đã kiểm: typecheck 3 app, lint, `expo export`, migrate DB trắng + `kho_db` +
 `kho_dev_copy`, drift rỗng, ~18 ca curl trên `kho_dev_copy`. Phần đọc file Excel và các form chưa thử trên trình duyệt/máy.
 
-### App: bỏ dòng "Phạm vi dữ liệu" ở tab Thêm — ĐÃ lên `staging` + `main`, CHƯA đẩy OTA
+### App: bỏ dòng "Phạm vi dữ liệu" ở tab Thêm — ĐÃ lên `staging` + `main`, ĐÃ OTA Android/iOS (11/12)
 
 ### Làm mới giao diện web (font Be Vietnam Pro, sidebar tối, ô tìm trang Ctrl+K, trang đăng nhập) — ĐÃ lên `staging` + `main`, CHƯA bấm thử hết
 Chỉ đổi lớp dùng chung (`ui/`, `layout/`, `data-table/`, trang chủ, đăng nhập), không đụng nghiệp vụ. Bỏ điền sẵn email admin ở form đăng nhập.

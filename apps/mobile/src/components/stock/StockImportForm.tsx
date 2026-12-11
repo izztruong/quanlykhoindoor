@@ -53,7 +53,6 @@ export function StockImportForm() {
   const [transactionAt, setTransactionAt] = useState(() => new Date());
   const [note, setNote] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
-  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
 
   // Phạm vi SELF chỉ nhập được vào kho của quán mình (server lọc theo warehouse.shopUserId).
@@ -90,7 +89,6 @@ export function StockImportForm() {
             },
           ],
     );
-    setSearch("");
   }
 
   function submit() {
@@ -169,8 +167,6 @@ export function StockImportForm() {
           <ProductAdder
             products={products.data ?? []}
             selectedIds={new Set(rows.map((r) => r.product.id))}
-            search={search}
-            onSearch={setSearch}
             onAdd={add}
           />
           {rows.map((row, i) => {

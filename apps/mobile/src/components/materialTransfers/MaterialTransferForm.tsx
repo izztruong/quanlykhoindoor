@@ -1,20 +1,19 @@
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardTitle } from "@/components/ui/Card";
 import { DateTimeField } from "@/components/ui/DateTimeField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { ErrorState, LoadingState, Screen } from "@/components/ui/Screen";
-import { SearchBar } from "@/components/ui/SearchBar";
+import { ItemAdder } from "@/components/stock/ItemAdder";
 import { ProductAdder } from "@/components/stock/ProductAdder";
 import { useFinishedGoodItems, useProducts } from "@/hooks/useCatalog";
 import { useUserOptions } from "@/hooks/useUsers";
 import { useProductSupplierPrices } from "@/hooks/useProductSupplierPrices";
 import { useCreateMaterialTransfer, useUpdateMaterialTransfer } from "@/hooks/useMaterialTransfers";
 import { useCan } from "@/lib/permissions";
-import { filterSuggestions } from "@/lib/searchSuggestions";
 import { colors, fontSize, spacing } from "@/lib/theme";
 import type { FinishedGoodItem, MaterialTransfer, Product } from "@/types";
 
@@ -40,18 +39,12 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
     supplierId: item.supplierId ?? "", supplierName: item.supplier?.name,
     costPrice: item.costPrice == null ? "" : String(Number(item.costPrice)), note: item.note ?? "",
   })));
-  const [search, setSearch] = useState("");
   const [finishedRows, setFinishedRows] = useState<FinishedRow[]>(() => (existing?.finishedItems ?? []).map((it) => ({
     item: it.finishedGoodItem, quantity: String(Number(it.quantity)), note: it.note ?? "",
   })));
-  const [finishedSearch, setFinishedSearch] = useState("");
   // Menu của QUÁN GỬI, chỉ nhóm THANH_PHAM — cùng luật với web; server chốt lại cả hai.
   const finishedGoods = useFinishedGoodItems({ shopUserId: fromUserId || undefined });
-  const finishedSuggestions = filterSuggestions(
-    (finishedGoods.data ?? []).filter((f) => f.category === "THANH_PHAM" && f.active !== false),
-    new Set(finishedRows.map((r) => r.item.id)),
-    finishedSearch,
-  );
+  const finishedOptions = (finishedGoods.data ?? []).filter((f) => f.category === "THANH_PHAM" && f.active !== false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   // Không có phạm vi mọi quán thì chỉ lập được phiếu do quán mình GỬI (quán nhận xác nhận số ở trang chi
@@ -74,7 +67,6 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
     setRows((prev) => prev.some((r) => r.product.id === product.id) ? prev : [...prev, {
       product, wholeQuantity: "", looseQuantity: "", supplierId: "", costPrice: "", note: "",
     }]);
-    setSearch("");
   }
   function submit() {
     if (!allowed || pending) return;
@@ -116,7 +108,7 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
           <Input label="Ghi chú" value={note} onChangeText={setNote} multiline />
         </CardBody></Card>
         <Text style={{ color: colors.textMuted }}>Cân cả vỏ: nhập SL lẻ gồm vỏ, hệ thống tự trừ vỏ khi lưu. NCC và giá vốn không bắt buộc.</Text>
-        <ProductAdder products={products.data ?? []} selectedIds={new Set(rows.map((r) => r.product.id))} search={search} onSearch={setSearch} onAdd={add} />
+        <ProductAdder products={products.data ?? []} selectedIds={new Set(rows.map((r) => r.product.id))} onAdd={add} />
         {rows.map((row, i) => {
           const options = (prices.data ?? []).filter((p) => p.productId === row.product.id).map((p) => ({ value: p.supplierId, label: p.supplier.name }));
           if (row.supplierId && !options.some((s) => s.value === row.supplierId)) options.push({ value: row.supplierId, label: row.supplierName ?? "NCC trên phiếu" });
@@ -138,16 +130,10 @@ export function MaterialTransferForm({ existing }: { existing?: MaterialTransfer
         })}
         <CardTitle>Đồ thành phẩm</CardTitle>
         <Text style={{ color: colors.textMuted }}>Chỉ đồ pha sẵn (nhóm Thành phẩm) trong menu của quán gửi.</Text>
-        <View style={{ gap: spacing.sm }}>
-          <SearchBar value={finishedSearch} onChange={setFinishedSearch} placeholder="Thêm đồ thành phẩm: tìm mã hoặc tên" />
-          {finishedSuggestions.map((f) => <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`Thêm ${f.name}`}
-            onPress={() => { setFinishedRows((prev) => prev.some((r) => r.item.id === f.id) ? prev : [...prev, { item: f, quantity: "", note: "" }]); setFinishedSearch(""); }}
-            style={{ padding: spacing.md, backgroundColor: colors.surface, borderRadius: 8 }}>
-            <Text style={{ color: colors.primary, fontWeight: "600" }}>{f.name}</Text>
-            <Text style={{ color: colors.textMuted }}>{f.code} · {f.unit.name}</Text>
-          </Pressable>)}
-          {finishedSearch.trim() && !finishedSuggestions.length ? <Text style={{ color: colors.textMuted }}>Không có đồ thành phẩm phù hợp để thêm.</Text> : null}
-        </View>
+        <ItemAdder items={finishedOptions} selectedIds={new Set(finishedRows.map((r) => r.item.id))}
+          onAdd={(f) => setFinishedRows((prev) => prev.some((r) => r.item.id === f.id) ? prev : [...prev, { item: f, quantity: "", note: "" }])}
+          placeholder="Thêm đồ thành phẩm: tìm mã hoặc tên" title="Thêm đồ thành phẩm" noun="đồ thành phẩm"
+          subtitle={(f) => `${f.code} · ${f.unit?.name ?? ""}`} />
         {finishedRows.map((row, i) => <Card key={row.item.id}><CardBody style={{ paddingTop: spacing.lg, gap: spacing.md }}>
           <CardTitle>{row.item.name}</CardTitle>
           <Text style={{ color: colors.textMuted }}>{row.item.code} · {row.item.unit?.name}</Text>

@@ -7,10 +7,12 @@ export function SearchBar({
   value,
   onChange,
   placeholder = "Tìm kiếm...",
+  autoFocus,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  autoFocus?: boolean;
 }) {
   return (
     <View style={styles.wrap}>
@@ -22,6 +24,7 @@ export function SearchBar({
         placeholderTextColor={colors.textFaint}
         style={styles.input}
         autoCorrect={false}
+        autoFocus={autoFocus}
       />
       {value ? (
         <Pressable onPress={() => onChange("")} hitSlop={8} accessibilityLabel="Xoá tìm kiếm">

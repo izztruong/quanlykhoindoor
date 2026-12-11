@@ -1,20 +1,19 @@
-import { Text, View, Pressable } from "react-native";
-import { SearchBar } from "@/components/ui/SearchBar";
-import { filterSuggestions } from "@/lib/searchSuggestions";
-import { colors, spacing } from "@/lib/theme";
 import type { Product } from "@/types";
+import { ItemAdder } from "./ItemAdder";
 
-export function ProductAdder({ products, selectedIds, search, onSearch, onAdd }: {
-  products: Product[]; selectedIds: Set<string>; search: string; onSearch: (s: string) => void; onAdd: (p: Product) => void;
+/** Thêm dòng hàng hoá vào form nhiều dòng — tìm trong tấm trượt, xem chú thích `ItemAdder`. */
+export function ProductAdder({ products, selectedIds, onAdd }: {
+  products: Product[]; selectedIds: Set<string>; onAdd: (p: Product) => void;
 }) {
-  const suggestions = filterSuggestions(products, selectedIds, search);
-  return <View style={{ gap: spacing.sm }}>
-    <SearchBar value={search} onChange={onSearch} placeholder="Thêm hàng hoá: tìm mã hoặc tên" />
-    {suggestions.map((p) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Thêm ${p.name}`}
-      onPress={() => onAdd(p)} style={{ padding: spacing.md, backgroundColor: colors.surface, borderRadius: 8 }}>
-      <Text style={{ color: colors.primary, fontWeight: "600" }}>{p.name}</Text>
-      <Text style={{ color: colors.textMuted }}>{p.code} · {p.unit.name}</Text>
-    </Pressable>)}
-    {search.trim() && !suggestions.length ? <Text style={{ color: colors.textMuted }}>Không có hàng hoá phù hợp để thêm.</Text> : null}
-  </View>;
+  return (
+    <ItemAdder
+      items={products}
+      selectedIds={selectedIds}
+      onAdd={onAdd}
+      placeholder="Thêm hàng hoá: tìm mã hoặc tên"
+      title="Thêm hàng hoá"
+      noun="hàng hoá"
+      subtitle={(p) => `${p.code} · ${p.unit.name}`}
+    />
+  );
 }
