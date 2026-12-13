@@ -49,7 +49,7 @@ expenseProposalsRouter.get("/", requirePermission("EXPENSE_PROPOSALS"), async (r
     shopId: shopId || undefined,
   };
 
-  const [items, total, sum] = await Promise.all([
+  const [items, total, spentSum, plannedSum] = await Promise.all([
     prisma.expenseProposal.findMany({
       where,
       orderBy: [{ proposalDate: "desc" }, { createdAt: "desc" }],
@@ -59,11 +59,15 @@ expenseProposalsRouter.get("/", requirePermission("EXPENSE_PROPOSALS"), async (r
       include: req.query.withSpentItems ? expenseProposalExportInclude : expenseProposalListInclude,
     }),
     prisma.expenseProposal.count({ where }),
-    // Dải tổng chân bảng = cộng cột "Tổng tiền" (dự kiến) của CẢ bộ lọc, không phải của trang đang xem.
-    prisma.expenseProposal.aggregate({ where, _sum: { totalAmount: true } }),
+    // Dải tổng chân bảng = cộng cột "Tổng tiền" của CẢ bộ lọc, không phải của trang đang xem. Cột đó hiện
+    // THỰC CHI khi phiếu đã hoàn thành (`spentAmount` chỉ được ghi ở bước Hoàn thành), còn lại là số dự
+    // kiến — nên cộng hai nửa riêng, khớp đúng `expenseProposalDisplayTotal` của web/app.
+    prisma.expenseProposal.aggregate({ where: { AND: [where, { spentAmount: { not: null } }] }, _sum: { spentAmount: true } }),
+    prisma.expenseProposal.aggregate({ where: { AND: [where, { spentAmount: null }] }, _sum: { totalAmount: true } }),
   ]);
+  const sumTotalAmount = Number(spentSum._sum.spentAmount ?? 0) + Number(plannedSum._sum.totalAmount ?? 0);
   // Đặt tên `sumTotalAmount`, không phải `totalAmount`: mỗi phiếu trong `items` đã có trường đó.
-  res.json({ items, total, sumTotalAmount: sum._sum.totalAmount ?? 0, page, pageSize });
+  res.json({ items, total, sumTotalAmount, page, pageSize });
 });
 
 expenseProposalsRouter.get("/:id", requirePermission("EXPENSE_PROPOSALS"), async (req, res) => {

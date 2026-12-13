@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-11
+Cập nhật: 2026-12-13
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -47,11 +47,15 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Đề xuất chi: cột "Tổng tiền" + dải tổng theo bộ lọc hiện THỰC CHI khi phiếu đã hoàn thành — lên `staging` + `main` (13/12), web + app, CHƯA OTA
+Đã kiểm: typecheck 3 app + curl danh sách trên `kho_dev_copy` (khớp SQL, cả lọc trạng thái + phân trang). CHƯA bấm thử trên trình duyệt.
+App: cần OTA mới hiện số thực chi ở từng thẻ; dải tổng do server cộng nên đổi ngay.
+
 ### App: ô tìm hàng hoá / đồ thành phẩm mở tấm trượt, hết bị bàn phím che gợi ý — ĐÃ lên `staging` + `main` + OTA Android/iOS (11/12), chỉ app, CHƯA thử trên máy
 `stock/ItemAdder` dùng chung cho phiếu điều chuyển (hàng hoá + đồ thành phẩm) và phiếu nhập kho; chọn xong tấm trượt vẫn mở để thêm tiếp.
 Đã kiểm: typecheck + `expo export` Android.
 
-### Xuất Excel chi tiết phiếu kiểm kê: mỗi bảng một sheet (Tổng hợp, từng loại, Đồ thành phẩm), ô tiền có phân cách nghìn — CHƯA lên `staging`/`main`, chỉ web
+### Xuất Excel chi tiết phiếu kiểm kê: mỗi bảng một sheet (Tổng hợp, từng loại, Đồ thành phẩm), ô tiền có phân cách nghìn — ĐÃ lên `staging` + `main` (11/12), chỉ web
 File này không còn nhập lại được ở form (mẫu nhập là file riêng ở form). Đã tải thử headless + đọc lại file trên `kho_dev_copy`.
 
 ### Chi tiết phiếu kiểm kê: tách bảng nguyên liệu theo loại hàng hoá, mỗi bảng một dòng tổng tiền — ĐÃ lên `staging` + `main` (09/12), chỉ web

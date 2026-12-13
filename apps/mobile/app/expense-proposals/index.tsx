@@ -15,7 +15,11 @@ import { useFilterSheet } from "@/hooks/useFilterSheet";
 import { LIST_PAGE_SIZE } from "@/hooks/useInfiniteList";
 import { useUserOptions } from "@/hooks/useUsers";
 import { api } from "@/lib/apiClient";
-import { EXPENSE_PROPOSAL_STATUS_LABEL, EXPENSE_PROPOSAL_STATUS_TONE } from "@/lib/expenseProposal";
+import {
+  EXPENSE_PROPOSAL_STATUS_LABEL,
+  EXPENSE_PROPOSAL_STATUS_TONE,
+  expenseProposalDisplayTotal,
+} from "@/lib/expenseProposal";
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, radius, spacing } from "@/lib/theme";
@@ -118,7 +122,8 @@ export default function ExpenseProposalsScreen() {
                 { label: "Người lập", value: item.createdBy?.name ?? "—" },
                 { label: "Quán chi", value: item.shop?.name ?? "—" },
                 { label: "Người duyệt", value: item.approver?.name ?? "—" },
-                { label: "Tổng tiền", value: formatCurrency(item.totalAmount) },
+                // Phiếu đã hoàn thành hiện số THỰC CHI, chưa hoàn thành hiện số đề xuất.
+                { label: "Tổng tiền", value: formatCurrency(expenseProposalDisplayTotal(item)) },
               ]}
             />
           )}

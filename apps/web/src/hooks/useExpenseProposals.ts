@@ -44,7 +44,8 @@ export interface ExpenseProposalFilter {
 }
 
 /**
- * Danh sách kèm tổng cột "Tổng tiền" (dự kiến) của CẢ bộ lọc, không phải của trang đang xem. Decimal của
+ * Danh sách kèm tổng cột "Tổng tiền" của CẢ bộ lọc (thực chi với phiếu đã hoàn thành, dự kiến với phiếu còn
+ * lại), không phải của trang đang xem. Decimal của
  * Prisma về dạng chuỗi.
  */
 export type ExpenseProposalListResult = PagedResult<ExpenseProposal> & { sumTotalAmount: string | number };

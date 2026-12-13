@@ -11,7 +11,11 @@ import { Select } from "@/components/ui/Select";
 import { useExpenseProposals } from "@/hooks/useExpenseProposals";
 import { useUserOptions } from "@/hooks/useUsers";
 import { clampDateRange } from "@/lib/dateRange";
-import { EXPENSE_PROPOSAL_STATUS_LABEL, EXPENSE_PROPOSAL_STATUS_TONE } from "@/lib/expenseProposal";
+import {
+  EXPENSE_PROPOSAL_STATUS_LABEL,
+  EXPENSE_PROPOSAL_STATUS_TONE,
+  expenseProposalDisplayTotal,
+} from "@/lib/expenseProposal";
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { hasScopeAll, useCan } from "@/lib/permissions";
 import type { ExpenseProposal, ExpenseProposalStatus } from "@/types";
@@ -74,7 +78,10 @@ export default function ExpenseProposalsPage() {
       {
         header: "Tổng tiền",
         id: "totalAmount",
-        cell: ({ row }) => <span className="block text-right font-medium">{formatCurrency(row.original.totalAmount)}</span>,
+        // Phiếu đã hoàn thành hiện số THỰC CHI, chưa hoàn thành hiện số đề xuất.
+        cell: ({ row }) => (
+          <span className="block text-right font-medium">{formatCurrency(expenseProposalDisplayTotal(row.original))}</span>
+        ),
       },
       {
         header: "Trạng thái",
