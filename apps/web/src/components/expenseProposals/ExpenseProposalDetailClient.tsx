@@ -8,7 +8,12 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { useDecideExpenseProposal, useDeleteExpenseProposal, useExpenseProposal } from "@/hooks/useExpenseProposals";
 import { ApiError } from "@/lib/api-client";
-import { EXPENSE_PROPOSAL_STATUS_LABEL, EXPENSE_PROPOSAL_STATUS_TONE } from "@/lib/expenseProposal";
+import {
+  canDeleteExpenseProposal,
+  EXPENSE_PROPOSAL_STATUS_LABEL,
+  EXPENSE_PROPOSAL_STATUS_TONE,
+  expenseProposalDeleteMessage,
+} from "@/lib/expenseProposal";
 import { formatCurrency, formatDateOnly, formatDateTime } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import type { ExpenseProposal } from "@/types";
@@ -99,6 +104,7 @@ export function ExpenseProposalDetailClient({ id }: { id: string }) {
   const canAdvanceMore = status === "ADVANCED" && remaining > 0 && can("EXPENSE_PROPOSALS", "ADVANCE");
   // Tạm ứng không bắt buộc: phiếu Đã duyệt hoàn thành thẳng được, kể cả khi có số đề nghị tạm ứng.
   const canComplete = (status === "APPROVED" || status === "ADVANCED") && can("EXPENSE_PROPOSALS", "COMPLETE");
+  const canDelete = canDeleteExpenseProposal(status, can("EXPENSE_PROPOSALS", "DELETE"), Boolean(user?.isSystem));
   const busy = decide.isPending || deleteProposal.isPending;
   const onError = (fallback: string) => (err: unknown) => setError(err instanceof ApiError ? err.message : fallback);
 
@@ -124,7 +130,7 @@ export function ExpenseProposalDetailClient({ id }: { id: string }) {
   }
 
   function handleDelete() {
-    if (!confirm(`Xoá phiếu ${proposal!.code}? Không thể hoàn tác.`)) return;
+    if (!confirm(expenseProposalDeleteMessage(proposal!, advanced))) return;
     setError(null);
     deleteProposal.mutate(id, { onSuccess: () => router.push(rememberedListUrl("/expense-proposals")), onError: onError("Xoá phiếu thất bại") });
   }
@@ -156,7 +162,7 @@ export function ExpenseProposalDetailClient({ id }: { id: string }) {
               </Button>
             </Link>
           )}
-          {status === "PENDING" && can("EXPENSE_PROPOSALS", "DELETE") && (
+          {canDelete && (
             <Button type="button" variant="secondary" size="sm" onClick={handleDelete} disabled={busy}>
               <Trash2 size={14} />
               Xoá

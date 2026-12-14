@@ -126,13 +126,26 @@ expenseProposalsRouter.put("/:id", requirePermission("EXPENSE_PROPOSALS"), async
 expenseProposalsRouter.delete("/:id", requirePermission("EXPENSE_PROPOSALS"), async (req, res) => {
   const id = req.params.id as string;
   const existing = await findOwnedProposal(id, req.user);
-  if (existing.status !== "PENDING") throw new HttpError(409, "Chỉ xoá được phiếu đang chờ duyệt");
+  // Phiếu đã có quyết định duyệt / đã chi tiền là hồ sơ tài chính: chỉ vai trò hệ thống xoá được. Quyền
+  // DELETE không đủ, vì vai trò quán cũng giữ nó để xoá phiếu Chờ duyệt của mình.
+  const anyStatus = req.user?.isSystem === true;
+  if (!anyStatus && existing.status !== "PENDING") {
+    throw new HttpError(409, "Chỉ xoá được phiếu đang chờ duyệt — phiếu đã xử lý chỉ Quản trị viên mới xoá được");
+  }
 
-  const { count } = await prisma.expenseProposal.deleteMany({ where: { id, status: "PENDING" } });
-  if (count === 0) throw new HttpError(409, "Phiếu vừa được duyệt hoặc từ chối, không xoá được nữa");
+  // Đọc khoá ảnh TRƯỚC khi xoá: cascade dọn sạch dòng trong DB (hạng mục, tạm ứng, thực chi, ảnh) nhưng
+  // không đụng tới file trên R2.
+  const images = await prisma.expenseProposalImage.findMany({ where: { expenseProposalId: id }, select: { objectKey: true } });
+
+  const { count } = await prisma.expenseProposal.deleteMany({ where: { id, status: anyStatus ? undefined : "PENDING" } });
+  if (count === 0) {
+    // Vai trò hệ thống không kèm điều kiện trạng thái, nên 0 dòng nghĩa là người khác vừa xoá mất.
+    if (anyStatus) throw new HttpError(404, NOT_FOUND_MESSAGE);
+    throw new HttpError(409, "Phiếu vừa được duyệt hoặc từ chối, không xoá được nữa");
+  }
+  await deleteImages(images.map((image) => image.objectKey));
   res.status(204).end();
 });
-
 
 // --- Duyệt lần đầu: quyền Duyệt VÀ phải là người duyệt của phiếu (hoặc vai trò hệ thống) ---
 

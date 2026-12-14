@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/format";
 import type { ExpenseProposal, ExpenseProposalStatus } from "@/types";
 
 export const EXPENSE_PROPOSAL_STATUS_LABEL: Record<ExpenseProposalStatus, string> = {
@@ -25,6 +26,27 @@ export const EXPENSE_PROPOSAL_STATUS_TONE: Record<ExpenseProposalStatus, "gray" 
  */
 export function expenseProposalDisplayTotal(p: Pick<ExpenseProposal, "totalAmount" | "spentAmount">): number {
   return Number(p.spentAmount ?? p.totalAmount);
+}
+
+/**
+ * Phiếu Chờ duyệt: ai có quyền Xoá cũng xoá được. Phiếu đã xử lý: chỉ vai trò hệ thống (Quản trị viên).
+ * Server kiểm lại đúng luật này ở DELETE /expense-proposals/:id.
+ */
+export function canDeleteExpenseProposal(status: ExpenseProposalStatus, hasDelete: boolean, isSystem: boolean): boolean {
+  return isSystem || (status === "PENDING" && hasDelete);
+}
+
+/** Câu hỏi xác nhận xoá — nêu rõ tiền đã ứng / đã chi và số ảnh sẽ mất theo phiếu. */
+export function expenseProposalDeleteMessage(p: ExpenseProposal, advanced: number): string {
+  const losses: string[] = [];
+  if (advanced > 0) losses.push(`- Đã tạm ứng: ${formatCurrency(advanced)}`);
+  if (p.spentAmount != null) losses.push(`- Đã chi thực tế: ${formatCurrency(p.spentAmount)}`);
+  const images = p._count?.images ?? 0;
+  if (images > 0) losses.push(`- ${images} ảnh chứng từ`);
+
+  const head = `Xoá phiếu ${p.code} (${EXPENSE_PROPOSAL_STATUS_LABEL[p.status]})?`;
+  if (losses.length === 0) return `${head} Không thể hoàn tác.`;
+  return [head, "", "Sẽ xoá vĩnh viễn:", ...losses, "", "Không thể hoàn tác."].join("\n");
 }
 
 /** Khớp MAX_IMAGES_PER_PROPOSAL ở server — server vẫn là nơi chốt, đây chỉ để báo sớm. */

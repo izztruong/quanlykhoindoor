@@ -12,7 +12,12 @@ import { Modal } from "@/components/ui/Modal";
 import { ErrorState, LoadingState, Screen } from "@/components/ui/Screen";
 import { useDecideExpenseProposal, useDeleteExpenseProposal, useExpenseProposal } from "@/hooks/useExpenseProposals";
 import { ApiError } from "@/lib/apiClient";
-import { EXPENSE_PROPOSAL_STATUS_LABEL, EXPENSE_PROPOSAL_STATUS_TONE } from "@/lib/expenseProposal";
+import {
+  canDeleteExpenseProposal,
+  EXPENSE_PROPOSAL_STATUS_LABEL,
+  EXPENSE_PROPOSAL_STATUS_TONE,
+  expenseProposalDeleteMessage,
+} from "@/lib/expenseProposal";
 import { formatCurrency, formatDateOnly, formatDateVN, formatNumber } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { colors, fontSize, radius, spacing } from "@/lib/theme";
@@ -94,6 +99,8 @@ export default function ExpenseProposalDetailScreen() {
   const canAdvanceMore = status === "ADVANCED" && remaining > 0 && can("EXPENSE_PROPOSALS", "ADVANCE");
   // Tạm ứng không bắt buộc: phiếu Đã duyệt hoàn thành thẳng được, kể cả khi có số đề nghị tạm ứng.
   const canComplete = (status === "APPROVED" || status === "ADVANCED") && can("EXPENSE_PROPOSALS", "COMPLETE");
+  const canEdit = status === "PENDING" && can("EXPENSE_PROPOSALS", "EDIT");
+  const canDelete = canDeleteExpenseProposal(status, can("EXPENSE_PROPOSALS", "DELETE"), Boolean(user?.isSystem));
   const busy = decide.isPending || deleteProposal.isPending;
 
   const spent = proposal.spentAmount != null ? Number(proposal.spentAmount) : null;
@@ -137,7 +144,7 @@ export default function ExpenseProposalDetailScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert("Xoá phiếu", `Xoá phiếu ${proposal!.code}? Không thể hoàn tác.`, [
+    Alert.alert("Xoá phiếu", expenseProposalDeleteMessage(proposal!, advanced), [
       { text: "Huỷ", style: "cancel" },
       {
         text: "Xoá",
@@ -286,9 +293,9 @@ export default function ExpenseProposalDetailScreen() {
           </CardBody>
         </Card>
 
-        {status === "PENDING" && (can("EXPENSE_PROPOSALS", "EDIT") || can("EXPENSE_PROPOSALS", "DELETE")) ? (
+        {canEdit || canDelete ? (
           <View style={styles.actions}>
-            {can("EXPENSE_PROPOSALS", "EDIT") ? (
+            {canEdit ? (
               <Button
                 title="Sửa"
                 variant="secondary"
@@ -298,7 +305,7 @@ export default function ExpenseProposalDetailScreen() {
                 onPress={() => router.push(`/expense-proposals/${proposal.id}/edit`)}
               />
             ) : null}
-            {can("EXPENSE_PROPOSALS", "DELETE") ? (
+            {canDelete ? (
               <Button
                 title="Xoá"
                 variant="secondary"
