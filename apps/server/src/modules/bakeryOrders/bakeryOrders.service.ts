@@ -245,9 +245,9 @@ export async function createBakeryOrder(data: z.infer<typeof bakeryOrderCreateSc
 }
 
 /**
- * Tiệm bánh xác nhận CẢ ĐƠN — không gửi `items` thì SL xác nhận = SL đặt. Đơn giá chốt ở bước này, và
+ * Tiệm bánh xác nhận SL làm được của TỪNG bánh (0 = không làm bánh đó). Đơn giá chốt ở bước này, và
  * tiệm bánh chọn luôn có cần vận chuyển không — không cần thì đơn chờ quán nhận thẳng từ CONFIRMED (xem
- * `receiveBakeryOrder`). Đường gửi `items` giữ lại cho app chưa nhận bản xác nhận một nút.
+ * `receiveBakeryOrder`). Không gửi `items` thì SL xác nhận = SL đặt: giữ cho tab web bản một nút còn mở.
  */
 export async function confirmBakeryOrder(id: string, data: z.infer<typeof bakeryOrderConfirmSchema>, user: AuthUser | undefined) {
   const order = await findScopedBakeryOrder(id, user);

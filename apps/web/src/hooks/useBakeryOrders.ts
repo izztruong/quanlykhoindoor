@@ -98,8 +98,8 @@ export function useBakeryOrderAction(id: string) {
   };
   return {
     confirm: useMutation({
-      // Xác nhận CẢ ĐƠN: không gửi `items`, server lấy SL xác nhận = SL đặt.
-      mutationFn: (data: { needsDelivery: boolean }) => api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, data),
+      mutationFn: (data: { needsDelivery: boolean; items: BakeryOrderStepItems }) =>
+        api.post<BakeryOrder>(`/bakery-orders/${id}/confirm`, data),
       onSuccess,
     }),
     reject: useMutation({ mutationFn: () => api.post<BakeryOrder>(`/bakery-orders/${id}/reject`), onSuccess }),

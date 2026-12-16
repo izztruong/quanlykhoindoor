@@ -25,23 +25,24 @@ const STEPS = [
 type StepKey = (typeof STEPS)[number]["key"];
 
 /**
- * Cột đang hiện. Tiệm bánh nay xác nhận CẢ ĐƠN (SL xác nhận = SL đặt) nên cột "Tiệm bánh XN" chỉ hiện ở
- * đơn cũ có dòng xác nhận lệch số đặt. Đơn không vận chuyển ẩn cột "VC nhận", để SL nhận được so thẳng
+ * Cột đang hiện. "Tiệm bánh XN" chỉ hiện lúc tiệm bánh đang nhập, hoặc khi có dòng xác nhận lệch số đặt —
+ * khớp hết thì nó chỉ lặp lại cột "Đặt". Đơn không vận chuyển ẩn cột "VC nhận", để SL nhận được so thẳng
  * với cột liền trước.
  */
-function visibleSteps(order: BakeryOrder) {
+function visibleSteps(order: BakeryOrder, confirming: boolean) {
   const items = order.items ?? [];
   const confirmDiffers = items.some((it) => it.confirmedQty != null && Number(it.confirmedQty) !== Number(it.orderedQty));
   return STEPS.filter(
-    (s) => (s.key !== "confirmedQty" || confirmDiffers) && (s.key !== "pickedUpQty" || order.needsDelivery),
+    (s) => (s.key !== "confirmedQty" || confirming || confirmDiffers) && (s.key !== "pickedUpQty" || order.needsDelivery),
   );
 }
 
 /**
- * Bước đang chờ nhập SL, và cột để điền sẵn. Bước tiệm bánh xác nhận KHÔNG nhập SL (một nút xác nhận cả
- * đơn). Đơn không vận chuyển chờ quán nhận ngay từ CONFIRMED — server chốt lại y như vậy.
+ * Bước đang chờ nhập SL, và cột để điền sẵn. Tiệm bánh xác nhận SL làm được của TỪNG bánh, điền sẵn số
+ * đặt. Đơn không vận chuyển chờ quán nhận ngay từ CONFIRMED — server chốt lại y như vậy.
  */
 function activeStep(order: BakeryOrder): { column: StepKey; prefillFrom: StepKey } | undefined {
+  if (order.status === "ORDERED") return { column: "confirmedQty", prefillFrom: "orderedQty" };
   if (order.status === "CONFIRMED") {
     return order.needsDelivery
       ? { column: "pickedUpQty", prefillFrom: "confirmedQty" }
@@ -78,7 +79,6 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
   if (isLoading || !order) return <p className="text-slate-400">Đang tải...</p>;
 
   const items = order.items ?? [];
-  const steps = visibleSteps(order);
   const isBakerySide = scopeAll || user?.id === order.supplier.bakeryUserId;
   const isShopSide = scopeAll || user?.id === order.shopUserId;
   const waitingStep = activeStep(order);
@@ -93,7 +93,8 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
   const canEditReceived = order.status === "COMPLETED" && can("BAKERY_ORDERS", "EDIT");
 
   const active = editingReceived ? { column: "receivedQty" as StepKey, prefillFrom: "receivedQty" as StepKey } : waitingStep;
-  const inputColumn = canActNow || editingReceived ? active?.column : undefined;
+  const inputColumn = canConfirm || canActNow || editingReceived ? active?.column : undefined;
+  const steps = visibleSteps(order, canConfirm);
   const values: Record<string, string> =
     draft ?? Object.fromEntries(items.map((it) => [it.productId, String(num(it[active?.prefillFrom ?? "orderedQty"]) ?? "")]));
   const showReceivedAt = inputColumn === "receivedQty";
@@ -158,9 +159,25 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
 
   function confirmOrder() {
     setError("");
+    const stepItems = collect();
+    if (!stepItems) return;
+    if (stepItems.every((r) => r.quantity === 0)) {
+      setError("Mọi bánh đều bằng 0 — muốn không nhận đơn thì bấm Từ chối");
+      return;
+    }
     const how = needsDelivery ? "có vận chuyển" : "KHÔNG cần vận chuyển — quán nhận trực tiếp";
-    if (!window.confirm(`Xác nhận cả đơn ${order!.code} đúng số lượng quán đặt, ${how}?`)) return;
-    actions.confirm.mutate({ needsDelivery }, { onSuccess: reset, onError });
+    // stepItems cùng thứ tự với items (collect map thẳng từ items).
+    const diffs = items.flatMap((it, i) =>
+      stepItems[i].quantity === Number(it.orderedQty)
+        ? []
+        : [`- ${it.product.name}: đặt ${formatNumber(Number(it.orderedQty))}, xác nhận ${formatNumber(stepItems[i].quantity)}`],
+    );
+    const message =
+      diffs.length === 0
+        ? `Xác nhận đơn ${order!.code} đúng số lượng quán đặt, ${how}?`
+        : `Xác nhận đơn ${order!.code}, ${how}?\n\n${diffs.length} bánh khác số quán đặt:\n${diffs.join("\n")}`;
+    if (!window.confirm(message)) return;
+    actions.confirm.mutate({ needsDelivery, items: stepItems }, { onSuccess: reset, onError });
   }
 
   const submitLabel = editingReceived
@@ -170,7 +187,11 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
       : "Xác nhận đã nhận hàng";
 
   const total = (key: StepKey) => items.reduce((sum, it) => sum + (num(it[key]) ?? 0), 0);
-  const bakeryShort = items.reduce((sum, it) => (it.confirmedQty == null ? sum : sum + Number(it.orderedQty) - Number(it.confirmedQty)), 0);
+  // Chỉ cộng dòng THIẾU: cộng cả dòng thừa thì hai bên bù trừ, mất luôn cảnh báo.
+  const bakeryShort = items.reduce(
+    (sum, it) => (it.confirmedQty == null ? sum : sum + Math.max(0, Number(it.orderedQty) - Number(it.confirmedQty))),
+    0,
+  );
   const transitLoss = items.reduce(
     (sum, it) => (it.pickedUpQty == null || it.receivedQty == null ? sum : sum + Number(it.pickedUpQty) - Number(it.receivedQty)),
     0,
@@ -338,7 +359,7 @@ export function BakeryOrderDetailClient({ id }: { id: string }) {
               </Button>
             </CardBody>
           )}
-          {inputColumn && (
+          {inputColumn && !canConfirm && (
             <CardBody className="flex flex-wrap items-end justify-end gap-3 border-t border-slate-200">
               {showReceivedAt && (
                 <div className="flex flex-col gap-1">

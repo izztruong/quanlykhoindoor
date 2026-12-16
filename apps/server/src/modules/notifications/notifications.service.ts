@@ -326,15 +326,21 @@ export const bakeryOrderNotifications = {
   },
 
   /** Đơn cần vận chuyển thì báo thêm người vận chuyển đi lấy hàng — tách lời gọi để tiêu đề nói đúng việc của họ. */
-  confirmed(order: BakeryOrderRef & { needsDelivery: boolean }, actor: AuthUser) {
+  confirmed(
+    order: BakeryOrderRef & { needsDelivery: boolean; items: { orderedQty: unknown; confirmedQty: unknown }[] },
+    actor: AuthUser,
+  ) {
+    // Quán phải biết ngay tiệm bánh làm không đúng số đặt, không đợi tới lúc nhận hàng mới thấy.
+    const diffCount = order.items.filter((it) => Number(it.confirmedQty) !== Number(it.orderedQty)).length;
+    const diffNote = diffCount > 0 ? ` (có ${diffCount} bánh khác số đặt)` : "";
     notifyInBackground({
       type: "BAKERY_ORDER_RESPONDED",
       recipientIds: [order.shopUserId],
       actorId: actor.id,
       title: "Order bánh đã được xác nhận",
       body: order.needsDelivery
-        ? `${order.supplier.name} đã xác nhận order ${order.code}, chờ người vận chuyển lấy hàng.`
-        : `${order.supplier.name} đã xác nhận order ${order.code}. Quán nhận hàng trực tiếp, nhớ xác nhận SL nhận.`,
+        ? `${order.supplier.name} đã xác nhận order ${order.code}${diffNote}, chờ người vận chuyển lấy hàng.`
+        : `${order.supplier.name} đã xác nhận order ${order.code}${diffNote}. Quán nhận hàng trực tiếp, nhớ xác nhận SL nhận.`,
       href: bakeryOrderHref(order),
     });
     if (order.needsDelivery) {

@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-14
+Cập nhật: 2026-12-16
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -47,7 +47,11 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Đề xuất chi: Quản trị viên xoá được phiếu ở mọi trạng thái (vai trò khác vẫn chỉ xoá phiếu Chờ duyệt) — lên `staging` + `main` (14/12), web + app, OTA Android/iOS ngay sau đó
+### Order bánh: tiệm bánh xác nhận SL từng bánh (điền sẵn số đặt, 0 = không làm), thay nút xác nhận cả đơn — lên `staging` + `main` (16/12), OTA Android/iOS ngay sau đó
+Thông báo cho quán nêu số bánh khác số đặt. Không migration, API không đổi. Đã kiểm trên `kho_dev_copy`: API đủ luồng tới phiếu nhập tự sinh +
+bấm thử web headless (quán, tiệm bánh, vận chuyển), `expo export` Android. Đã dọn. CHƯA thử app trên máy.
+
+### Đề xuất chi: Quản trị viên xoá được phiếu ở mọi trạng thái (vai trò khác vẫn chỉ xoá phiếu Chờ duyệt) — ĐÃ lên `staging` + `main` + OTA Android/iOS (14/12)
 Đã kiểm: typecheck 3 app + gọi API đủ trạng thái × vai trò trên `kho_dev_copy`. CHƯA bấm thử trên trình duyệt/máy, CHƯA thử xoá file R2 thật.
 
 ### Đề xuất chi: cột "Tổng tiền" + dải tổng theo bộ lọc hiện THỰC CHI khi phiếu đã hoàn thành — ĐÃ lên `staging` + `main` (13/12), ĐÃ OTA Android/iOS (14/12), CHƯA thử trên máy
