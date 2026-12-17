@@ -33,5 +33,9 @@ export function formatVatPercent(vatPercent: number | string | null | undefined)
 export const stockImportVatTotal = (row: StockImport) =>
   row.items.reduce((sum, item) => sum + withVat(item.costAmount ?? 0, item.vatPercent), 0);
 
+/** Tổng tiền xuất — giá xuất CHỐT trên từng dòng lúc lập phiếu, không đọc giá hàng hoá hiện hành. */
+export const stockImportExportTotal = (row: StockImport) =>
+  row.items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.exportPrice), 0);
+
 /** Một quán một kho, nên "phiếu này của quán nào" trả lời bằng chủ kho; kho không có quán thì lấy tên kho. */
 export const shopLabel = (warehouse: Warehouse) => warehouse.shopUser?.name ?? warehouse.name;

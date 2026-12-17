@@ -146,6 +146,8 @@ export interface StockImportLine {
   /** GIÁ NHẬP — server trả null khi người xem không có quyền "Giá theo NCC" (SUPPLIER_PRICES.VIEW). */
   costPrice: string | number | null;
   costAmount: string | number | null;
+  /** GIÁ XUẤT chốt trên dòng — ai xem được phiếu cũng thấy. */
+  exportPrice: string | number;
   /** VAT% chốt vào dòng lúc lập phiếu (8 = 8%). null = không VAT. */
   vatPercent?: string | number | null;
   note?: string | null;

@@ -47,8 +47,7 @@ interface ImportResult {
 
 export function StockImportExcelActions({ filter, scopeAll }: Props) {
   const { user: currentUser, can } = useCan();
-  // Giá nhập chỉ cho người có quyền "Giá theo NCC": không có quyền thì file xuất để trống các ô giá/tiền vốn
-  // (giữ nguyên bố cục cột dùng chung với mẫu và phần nhập), và cột Giá vốn khi nhập bị server bỏ qua.
+  // Giá nhập chỉ cho người có quyền "Giá theo NCC": không có quyền thì file xuất để trống các ô giá/tiền vốn.
   const seePrices = can("SUPPLIER_PRICES", "VIEW");
   const priceCell = (v: number) => (seePrices ? v : "");
   const { data: allWarehouses = [] } = useWarehouses();
@@ -170,7 +169,7 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
               row.supplier?.name ?? "",
               priceCell(row.items.reduce((sum, line) => sum + Number(line.costAmount ?? 0), 0)),
               priceCell(row.items.reduce((sum, line) => sum + withVat(line.costAmount ?? 0, line.vatPercent), 0)),
-              // Giá xuất = giá vốn HIỆN TẠI trong danh mục, đọc lúc xuất — xem lib/stockImportExport.ts.
+              // Giá xuất chốt trên từng dòng — xem lib/stockImportExport.ts.
               totalExportAmount(row.items),
               row.imageCount ?? 0,
               scopeAll ? (row.createdBy?.name ?? "") : "",
@@ -190,30 +189,30 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
               "Tên NCC",
               "Tên hàng hoá",
               "Đơn vị",
+              "Giá vốn",
               "VAT (%)",
               "Giá VAT",
               "Thành tiền",
               "Thành tiền VAT",
-              "Giá xuất",
               "Thành tiền xuất",
             ],
-            widths: [18, 18, 12, 14, 28, 20, 24, 30, 10, 10, 14, 16, 16, 14, 16],
+            widths: [18, 18, 12, 14, 28, 20, 24, 30, 10, 14, 10, 14, 16, 16, 16],
             rows: data.items.flatMap((row) =>
               row.items.map((line) => [
                 row.code,
                 line.product.code,
                 Number(line.quantity),
-                priceCell(Number(line.costPrice ?? 0)),
+                exportPrice(line),
                 line.note ?? "",
                 row.warehouse?.shopUser?.name ?? row.warehouse?.name ?? "",
                 row.supplier?.name ?? "",
                 line.product.name,
                 line.product.unit?.name ?? "",
+                priceCell(Number(line.costPrice ?? 0)),
                 line.vatPercent != null ? Number(line.vatPercent) : "",
                 priceCell(withVat(line.costPrice ?? 0, line.vatPercent)),
                 priceCell(Number(line.costAmount ?? 0)),
                 priceCell(withVat(line.costAmount ?? 0, line.vatPercent)),
-                exportPrice(line),
                 exportAmount(line),
               ]),
             ),
@@ -286,8 +285,8 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
         type: string;
         form: string;
         note?: string;
-        /** `costPrice` undefined = ô trống: server lấy giá nhập theo NCC, không có thì 0. */
-        lines: { productId: string; quantity: number; costPrice?: number; note?: string }[];
+        /** `exportPrice` undefined = ô trống: server lấy giá hàng hoá trong danh mục. */
+        lines: { productId: string; quantity: number; exportPrice?: number; note?: string }[];
       }
       const drafts = new Map<string, Draft>();
 
@@ -378,20 +377,19 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
           return;
         }
 
-        // Ô trống → server lấy giá nhập theo NCC của phiếu, NCC chưa có giá thì 0 (`resolveImportCostPrices`).
-        // Không có quyền "Giá theo NCC" thì server bỏ qua cả số gõ vào — chỉ số lượng là của người nhập.
-        const priceText = text(DONG_HANG_COL.costPrice);
-        let costPrice: number | undefined;
+        // Ô trống → server lấy giá hàng hoá. Giá nhập không có trong file: server tự tính (`resolveImportPrices`).
+        const priceText = text(DONG_HANG_COL.exportPrice);
+        let exportPrice: number | undefined;
         if (priceText) {
-          const parsed = parseNumber(raw(DONG_HANG_COL.costPrice), priceText);
+          const parsed = parseNumber(raw(DONG_HANG_COL.exportPrice), priceText);
           if (parsed === null || parsed < 0) {
-            errors.push(`${where}: Giá vốn phải là số ≥ 0 ("${priceText}").`);
+            errors.push(`${where}: Giá xuất phải là số ≥ 0 ("${priceText}").`);
             return;
           }
-          costPrice = parsed;
+          exportPrice = parsed;
         }
 
-        draft.lines.push({ productId: product.id, quantity, costPrice, note: text(DONG_HANG_COL.note) || undefined });
+        draft.lines.push({ productId: product.id, quantity, exportPrice, note: text(DONG_HANG_COL.note) || undefined });
       });
 
       for (const draft of drafts.values()) {
@@ -506,16 +504,9 @@ export function StockImportExcelActions({ filter, scopeAll }: Props) {
               <code>- = + @</code>. Đây cũng chính là tên để đặt cho ảnh chứng từ khi đính hàng loạt.
             </p>
             <p className="text-slate-600">
-              Thời gian nhập <b>phải có giờ</b> (vd 15/08/2026 08:30) vì đó là mốc kỳ Check Cost. {seePrices ? (
-                <>
-                  Giá vốn để trống thì lấy <b>giá nhập theo NCC</b> của phiếu; NCC chưa khai giá cho hàng đó thì ghi <b>0</b>.
-                </>
-              ) : (
-                <>
-                  Chỉ cần <b>số lượng</b> — giá vốn tự lấy theo bảng giá NCC (chưa có giá thì 0), cột Giá vốn trong file bị bỏ qua.
-                </>
-              )}
-              VAT của từng dòng lấy theo <b>VAT (%) trong danh mục hàng hoá</b>; cần mức khác thì sửa phiếu sau khi nhập.
+              Thời gian nhập <b>phải có giờ</b> (vd 15/08/2026 08:30) vì đó là mốc kỳ Check Cost. <b>Giá xuất</b> để
+              trống thì lấy theo <b>giá hàng hoá</b> trong danh mục. Giá nhập không cần điền: hệ thống lấy giá nhập theo NCC của
+              phiếu, hàng chưa có giá NCC thì bằng giá xuất. VAT của từng dòng lấy theo <b>VAT (%) trong danh mục hàng hoá</b>; cần mức khác thì sửa phiếu sau khi nhập.
             </p>
             <p className="text-slate-600">
               Số thập phân dùng dấu phẩy (<b>0,5</b>); dấu chấm là dấu thập phân kiểu máy, nên <b>8.000</b> đọc thành 8 chứ

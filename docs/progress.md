@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-16
+Cập nhật: 2026-12-17
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Phiếu nhập kho: gõ giá xuất trên phiếu (gợi ý từ hàng hoá), giá nhập tự tính (giá NCC → không có thì bằng giá xuất) — lên `staging` + `main` (17/12), CÓ MIGRATION, CHƯA OTA
+Web + app + Excel (cột 4 đổi "Giá vốn" → "Giá xuất", file mẫu cũ bị từ chối). Phiếu cũ chốt giá xuất theo giá hàng hoá lúc migrate. **Server lên trước rồi mới OTA.**
+Đã kiểm: migrate DB trắng + drift rỗng; 24 ca API trên `kho_dev_copy` (cả order bánh / nội bộ); bấm thử headless web tạo, sửa, mẫu, nhập, xuất; người dùng đã thử web. App: typecheck + bundle, CHƯA thử trên máy.
 
 ### Order bánh: tiệm bánh xác nhận SL từng bánh (điền sẵn số đặt, 0 = không làm), thay nút xác nhận cả đơn — lên `staging` + `main` (16/12), OTA Android/iOS ngay sau đó
 Thông báo cho quán nêu số bánh khác số đặt. Không migration, API không đổi. Đã kiểm trên `kho_dev_copy`: API đủ luồng tới phiếu nhập tự sinh +
@@ -98,7 +102,7 @@ VAT% đọc từ dòng phiếu, làm tròn từng dòng như "Tổng tiền có 
 Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp cộng cột từng phiếu. CHƯA bấm thử trên trình duyệt.
 
 ### Phiếu nhập kho: cột "Giá xuất" / "Tổng tiền xuất" + dòng tổng theo bộ lọc — ĐÃ lên `main` (08/12), chỉ web
-Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt). Server thêm `sumExportAmount` ở `GET /stock-imports`.
+Bản này đọc giá vốn hiện tại của hàng hoá; mục 17/12 ở trên đổi thành chốt vào dòng. Server thêm `sumExportAmount` ở `GET /stock-imports`.
 Đã kiểm: typecheck + lint; curl trên `kho_dev_copy` khớp SQL (không lọc / lọc NCC) và khớp tổng cộng tay (lọc ngày); chụp headless.
 
 ### Order nội bộ (quán bán đồ thành phẩm cho quán khác, vd sốt Bếp nóng TS → MĐ) — ĐÃ lên `main` (08/12), migration đã chạy trên prod, ĐÃ OTA Android/iOS (11/12)

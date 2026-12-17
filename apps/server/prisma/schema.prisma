@@ -568,8 +568,12 @@ model StockImportItem {
   productId     String
   product       Product     @relation(fields: [productId], references: [id])
   quantity      Decimal     @db.Decimal(18, 3)
+  // GIÁ NHẬP do server tính: giá NCC của phiếu, không có thì bằng `exportPrice` — xem `utils/importPrice.ts`.
   costPrice     Decimal     @db.Decimal(18, 2)
   costAmount    Decimal     @db.Decimal(18, 2)
+  // Giá xuất CHỐT vào dòng: người dùng gõ, để trống thì lấy `Product.costPrice` lúc lập phiếu. Cố ý không
+  // @default: đường ghi nào quên trường này phải lỗi ngay lúc typecheck.
+  exportPrice   Decimal     @db.Decimal(18, 2)
   // VAT theo PHẦN TRĂM (8 = 8%) CHỐT lúc lập phiếu — mặc định lấy `Product.vatPercent`, cho sửa tay.
   // Chốt vào dòng để đổi VAT ở danh mục về sau không làm đổi phiếu cũ. Chỉ để hiển thị giá/thành tiền
   // có VAT; Check Cost không đọc cột này. NULL = không VAT.

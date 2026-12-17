@@ -15,13 +15,13 @@ import { useCan } from "@/lib/permissions";
 import { colors, spacing } from "@/lib/theme";
 import type { Product } from "@/types";
 import { ProductAdder } from "./ProductAdder";
-import { formOptions, typeOptions, withVat } from "./stockImport";
+import { formOptions, typeOptions } from "./stockImport";
 
 interface Row {
   product: Product;
   quantity: string;
-  /** Chuỗi rỗng = không gửi giá: server lấy giá nhập theo NCC của phiếu, chưa có thì 0. */
-  costPrice: string;
+  /** GIÁ XUẤT, gợi ý theo giá hàng hoá. Chuỗi rỗng = không gửi: server lấy giá hàng hoá. */
+  exportPrice: string;
   /** Chuỗi rỗng = không VAT (gửi `null`). Điền sẵn theo VAT danh mục khi thêm hàng. */
   vatPercent: string;
   note: string;
@@ -39,7 +39,7 @@ const number = (value: string) => (value.trim() ? Number(value.replace(",", ".")
 export function StockImportForm() {
   const router = useRouter();
   const { can, user: currentUser, scopeAll } = useCan();
-  // Giá nhập chỉ cho người có quyền "Giá theo NCC" — không có quyền thì form chỉ còn số lượng. Chép theo web.
+  // VAT đi với giá nhập nên chỉ hiện cho người có quyền "Giá theo NCC". Giá xuất thì ai lập phiếu cũng gõ được. Chép theo web.
   const seePrices = can("SUPPLIER_PRICES", "VIEW");
   const create = useCreateStockImport();
   const warehouses = useWarehouses();
@@ -64,16 +64,16 @@ export function StockImportForm() {
   const queries = [warehouses, suppliers, products];
   const lookupError = queries.find((q) => q.error)?.error;
   const loading = queries.some((q) => q.isLoading);
-  const rowAmount = (row: Row) => (number(row.quantity) || 0) * (number(row.costPrice) || 0);
+  const rowAmount = (row: Row) => (number(row.quantity) || 0) * (number(row.exportPrice) || 0);
   const rowVat = (row: Row) => (row.vatPercent.trim() ? number(row.vatPercent) : null);
-  const total = rows.reduce((sum, row) => sum + rowAmount(row), 0);
-  const totalVat = rows.reduce((sum, row) => sum + withVat(rowAmount(row), rowVat(row)), 0);
+  // Chỉ có tổng tiền XUẤT: giá nhập server mới biết (giá NCC, không có thì bằng giá xuất).
+  const totalExport = rows.reduce((sum, row) => sum + rowAmount(row), 0);
 
   function patch(index: number, values: Partial<Row>) {
     setRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...values } : r)));
   }
 
-  // Giá KHÔNG tự điền nữa: để trống thì server lấy giá nhập theo NCC lúc lưu (chưa có thì 0) — như bản web.
+  // Gợi ý giá xuất và VAT theo danh mục, cả hai vẫn sửa tay được — như bản web.
   function add(product: Product) {
     setRows((prev) =>
       prev.some((r) => r.product.id === product.id)
@@ -83,7 +83,7 @@ export function StockImportForm() {
             {
               product,
               quantity: "1",
-              costPrice: "",
+              exportPrice: String(Number(product.costPrice)),
               vatPercent: product.vatPercent != null ? String(Number(product.vatPercent)) : "",
               note: "",
             },
@@ -100,8 +100,8 @@ export function StockImportForm() {
     for (const row of rows) {
       if (!Number.isFinite(number(row.quantity)) || number(row.quantity) <= 0)
         return setError(`${row.product.name}: số lượng phải lớn hơn 0.`);
-      if (seePrices && row.costPrice.trim() && (!Number.isFinite(number(row.costPrice)) || number(row.costPrice) < 0))
-        return setError(`${row.product.name}: giá vốn phải là số không âm.`);
+      if (row.exportPrice.trim() && (!Number.isFinite(number(row.exportPrice)) || number(row.exportPrice) < 0))
+        return setError(`${row.product.name}: giá xuất phải là số không âm.`);
       const vat = rowVat(row);
       if (vat != null && (!Number.isFinite(vat) || vat < 0 || vat > 100))
         return setError(`${row.product.name}: VAT phải là số từ 0 đến 100.`);
@@ -117,8 +117,8 @@ export function StockImportForm() {
         items: rows.map((r) => ({
           productId: r.product.id,
           quantity: number(r.quantity),
-          // Trống (hoặc không có quyền xem giá) → không gửi, server tra giá NCC. Không có quyền thì cũng không gửi VAT.
-          ...(seePrices && r.costPrice.trim() ? { costPrice: number(r.costPrice) } : {}),
+          // Giá xuất trống → không gửi, server lấy giá hàng hoá. Không thấy ô VAT thì không gửi VAT.
+          ...(r.exportPrice.trim() ? { exportPrice: number(r.exportPrice) } : {}),
           ...(seePrices ? { vatPercent: rowVat(r) } : {}),
           note: r.note || undefined,
         })),
@@ -186,51 +186,36 @@ export function StockImportForm() {
                       value={row.quantity}
                       onChangeText={(quantity) => patch(i, { quantity })}
                     />
+                    <Input
+                      containerStyle={{ flex: 1 }}
+                      label="Giá xuất"
+                      keyboardType="decimal-pad"
+                      placeholder="Trống = giá hàng hoá"
+                      value={row.exportPrice}
+                      onChangeText={(exportPrice) => patch(i, { exportPrice })}
+                    />
                     {seePrices && (
-                      <>
-                        <Input
-                          containerStyle={{ flex: 1 }}
-                          label="Giá vốn"
-                          keyboardType="decimal-pad"
-                          placeholder="Trống = giá NCC"
-                          value={row.costPrice}
-                          onChangeText={(costPrice) => patch(i, { costPrice })}
-                        />
-                        <Input
-                          containerStyle={{ width: 80 }}
-                          label="VAT (%)"
-                          keyboardType="decimal-pad"
-                          placeholder="0"
-                          value={row.vatPercent}
-                          onChangeText={(vatPercent) => patch(i, { vatPercent })}
-                        />
-                      </>
+                      <Input
+                        containerStyle={{ width: 80 }}
+                        label="VAT (%)"
+                        keyboardType="decimal-pad"
+                        placeholder="0"
+                        value={row.vatPercent}
+                        onChangeText={(vatPercent) => patch(i, { vatPercent })}
+                      />
                     )}
                   </View>
                   <Input label="Ghi chú hàng hoá" value={row.note} onChangeText={(note) => patch(i, { note })} />
-                  {seePrices && row.costPrice.trim() ? (
-                    <>
-                      <InfoRow label="Giá VAT" value={formatCurrency(withVat(number(row.costPrice) || 0, rowVat(row)))} />
-                      <InfoRow label="Tiền vốn" value={formatCurrency(rowAmount(row))} />
-                      <InfoRow label="Tiền vốn VAT" value={formatCurrency(withVat(rowAmount(row), rowVat(row)))} />
-                    </>
-                  ) : null}
+                  {row.exportPrice.trim() ? <InfoRow label="Thành tiền xuất" value={formatCurrency(rowAmount(row))} /> : null}
                   <Button title="Bỏ dòng" variant="ghost" size="sm" onPress={() => setRows((prev) => prev.filter((_, j) => j !== i))} />
                 </CardBody>
               </Card>
             );
           })}
-          {seePrices ? (
-            <>
-              <InfoRow label="Tổng tiền vốn" value={formatCurrency(total)} />
-              <InfoRow label="Tổng tiền có VAT" value={formatCurrency(totalVat)} />
-              {rows.some((r) => !r.costPrice.trim()) ? (
-                <Text style={{ color: colors.textMuted }}>Dòng để trống giá sẽ lấy giá nhập theo NCC khi lưu (chưa có giá thì 0) — chưa tính vào tổng.</Text>
-              ) : null}
-            </>
-          ) : (
-            <Text style={{ color: colors.textMuted }}>Chỉ cần nhập số lượng — giá vốn tự lấy theo bảng giá NCC.</Text>
-          )}
+          <InfoRow label="Tổng tiền xuất" value={formatCurrency(totalExport)} />
+          {rows.some((r) => !r.exportPrice.trim()) ? (
+            <Text style={{ color: colors.textMuted }}>Dòng để trống giá xuất sẽ lấy giá hàng hoá khi lưu — chưa tính vào tổng.</Text>
+          ) : null}
           {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
           <Button title="Lưu phiếu" loading={create.isPending} disabled={!!lookupError} onPress={submit} fullWidth />
         </Screen>

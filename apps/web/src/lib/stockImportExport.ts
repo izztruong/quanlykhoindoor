@@ -1,12 +1,12 @@
 /**
- * Giá xuất trên phiếu nhập kho = giá vốn HIỆN TẠI của hàng hoá trong danh mục (`Product.costPrice`).
- * Cố ý đọc lúc xem, KHÔNG chốt vào phiếu: đổi giá vốn ở danh mục thì giá xuất của mọi phiếu cũ đổi theo.
- * Server cộng dòng "Tổng tiền xuất (theo bộ lọc)" bằng đúng công thức này (`sumExportAmount` ở stockImports.routes.ts).
+ * Giá xuất CHỐT trên từng dòng phiếu nhập kho (`StockImportItem.exportPrice`): người lập phiếu gõ, để trống thì
+ * server lấy giá hàng hoá lúc lập. Đổi giá ở danh mục về sau KHÔNG làm đổi phiếu đã lưu.
+ * Server cộng dòng "Tổng tiền xuất (theo bộ lọc)" bằng đúng công thức này (`sumLineAmounts` ở stockImports.routes.ts).
  */
-type ExportLine = { quantity: string | number; product?: { costPrice?: string | number | null } | null };
+type ExportLine = { quantity: string | number; exportPrice: string | number };
 
 export function exportPrice(line: ExportLine): number {
-  return Number(line.product?.costPrice ?? 0);
+  return Number(line.exportPrice);
 }
 
 export function exportAmount(line: ExportLine): number {

@@ -39,7 +39,7 @@ export function StockImportDetailClient({ id }: { id: string }) {
   const total = item.items.reduce((sum, line) => sum + Number(line.costAmount ?? 0), 0);
   // VAT% chốt trên từng dòng lúc lập phiếu — không đọc VAT hiện hành của danh mục.
   const totalVat = item.items.reduce((sum, line) => sum + withVat(line.costAmount ?? 0, line.vatPercent), 0);
-  // Giá xuất = giá vốn HIỆN TẠI của hàng hoá (đọc lúc xem, không chốt vào phiếu) — xem lib/stockImportExport.ts.
+  // Giá xuất chốt trên từng dòng lúc lập phiếu — xem lib/stockImportExport.ts.
   const totalExport = totalExportAmount(item.items);
 
   function handleDelete() {
@@ -143,7 +143,7 @@ export function StockImportDetailClient({ id }: { id: string }) {
             </>
           )}
           <div>
-            <div className="text-slate-400" title="Theo giá vốn hiện tại của hàng hoá trong danh mục">Tổng tiền xuất</div>
+            <div className="text-slate-400">Tổng tiền xuất</div>
             <div className="font-semibold text-slate-800">{formatCurrency(totalExport)}</div>
           </div>
           {item.note && (
@@ -175,9 +175,7 @@ export function StockImportDetailClient({ id }: { id: string }) {
                     <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền VAT</th>
                   </>
                 )}
-                <th className="border border-slate-200 px-4 py-2 text-right" title="Giá vốn hiện tại của hàng hoá trong danh mục">
-                  Giá xuất
-                </th>
+                <th className="border border-slate-200 px-4 py-2 text-right">Giá xuất</th>
                 <th className="border border-slate-200 px-4 py-2 text-right">Thành tiền xuất</th>
                 <th className="border border-slate-200 px-4 py-2 text-left">Ghi chú</th>
               </tr>

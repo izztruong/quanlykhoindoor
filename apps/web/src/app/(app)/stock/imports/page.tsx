@@ -92,7 +92,7 @@ export default function StockImportsPage() {
           ] satisfies ColumnDef<StockImport>[])
         : []),
       {
-        // Giá xuất = giá vốn HIỆN TẠI của hàng hoá, đọc lúc xem — xem lib/stockImportExport.ts.
+        // Giá xuất chốt trên từng dòng lúc lập phiếu — xem lib/stockImportExport.ts.
         header: "Tổng tiền xuất",
         accessorFn: (row) => formatCurrency(totalExportAmount(row.items)),
         id: "exportTotal",
@@ -207,7 +207,7 @@ export default function StockImportsPage() {
                 </div>
               </>
             )}
-            <div className="flex gap-3" title="Theo giá vốn hiện tại của hàng hoá trong danh mục">
+            <div className="flex gap-3">
               <span className="font-medium text-slate-500">Tổng tiền xuất (theo bộ lọc)</span>
               <span className="font-semibold text-slate-800">{formatCurrency(data?.sumExportAmount ?? 0)}</span>
             </div>

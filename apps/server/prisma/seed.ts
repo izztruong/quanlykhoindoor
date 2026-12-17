@@ -128,6 +128,7 @@ async function main() {
             quantity: qty,
             costPrice: product.costPrice,
             costAmount: qty * Number(product.costPrice),
+            exportPrice: product.costPrice,
           };
         }),
       },
@@ -154,6 +155,7 @@ async function main() {
             quantity: qty,
             costPrice: product.costPrice,
             costAmount: qty * Number(product.costPrice),
+            exportPrice: product.costPrice,
           };
         }),
       },

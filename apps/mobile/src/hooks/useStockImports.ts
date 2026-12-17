@@ -17,8 +17,8 @@ export interface StockImportFilter {
 export interface StockImportItemInput {
   productId: string;
   quantity: number;
-  /** Không gửi = server lấy giá nhập theo NCC của phiếu, NCC chưa có giá thì 0. Người không có quyền xem giá thì server bỏ qua. */
-  costPrice?: number;
+  /** GIÁ XUẤT. Không gửi = server lấy giá hàng hoá. Giá nhập không gửi được: server tự tính (giá NCC, không có thì bằng giá xuất). */
+  exportPrice?: number;
   /** Phần trăm (8 = 8%). Không gửi = server lấy VAT danh mục; `null` = cố ý không VAT. */
   vatPercent?: number | null;
   note?: string;

@@ -28,11 +28,15 @@ export const PHIEU_HEADER = [
   "Ghi chú",
 ];
 
-export const DONG_HANG_HEADER = ["Mã phiếu*", "Mã hàng hoá*", "Số lượng*", "Giá vốn", "Ghi chú"];
+/**
+ * Cột 4 là GIÁ XUẤT. Trước đây nó là "Giá vốn" (giá nhập) — phần nhập đòi tiêu đề khớp đúng nên file mẫu cũ bị
+ * từ chối, cố ý: nhận là giá nhập trong file cũ bị ghi thành giá xuất.
+ */
+export const DONG_HANG_HEADER = ["Mã phiếu*", "Mã hàng hoá*", "Số lượng*", "Giá xuất", "Ghi chú"];
 
 /** Chỉ số cột (1-based), gom một chỗ để mẫu/xuất/nhập không bao giờ lệch nhau. */
 export const PHIEU_COL = { tempCode: 1, warehouseCode: 2, supplierCode: 3, transactionAt: 4, type: 5, form: 6, note: 7 } as const;
-export const DONG_HANG_COL = { tempCode: 1, productCode: 2, quantity: 3, costPrice: 4, note: 5 } as const;
+export const DONG_HANG_COL = { tempCode: 1, productCode: 2, quantity: 3, exportPrice: 4, note: 5 } as const;
 
 export function headerMatchesPhieu(actual: (string | null | undefined)[]): boolean {
   return headerMatches(actual, PHIEU_HEADER);

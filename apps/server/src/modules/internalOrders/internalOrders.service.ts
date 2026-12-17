@@ -7,6 +7,7 @@ import { findCostChecksUsingPeriodRecords, type AffectedCostCheck } from "../../
 import { HttpError } from "../../utils/httpError";
 import { assertItemsInShopMenu, grantProductsToShop } from "../../utils/shopMenu";
 import { resolveTargetUserId } from "../../utils/targetUser";
+import { withCatalogExportPrice } from "../../utils/importPrice";
 import { withCatalogVat } from "../../utils/vat";
 import { parseDateOnly } from "../../utils/vnTime";
 import type {
@@ -175,7 +176,7 @@ async function createOrderImport(
       supplierId: null,
       createdById,
       internalOrderId: order.id,
-      items: { create: await withCatalogVat(tx, lines) },
+      items: { create: await withCatalogVat(tx, await withCatalogExportPrice(tx, lines)) },
     },
   });
 }
@@ -410,10 +411,16 @@ export async function editReceivedInternalOrder(
 
     if (order.stockImport) {
       // Giữ nguyên phiếu (mã đã có thể in ra, ảnh treo vào nó) — chỉ thay dòng và mốc.
+      // Đọc giá xuất đã chốt TRƯỚC khi xoá dòng: sửa SL nhận không được kéo giá danh mục mới vào phiếu cũ.
+      const previous = await tx.stockImportItem.findMany({
+        where: { stockImportId: order.stockImport.id },
+        select: { productId: true, exportPrice: true },
+      });
+      const items = await withCatalogVat(tx, await withCatalogExportPrice(tx, lines, previous));
       await tx.stockImportItem.deleteMany({ where: { stockImportId: order.stockImport.id } });
       await tx.stockImport.update({
         where: { id: order.stockImport.id },
-        data: { transactionAt: data.receivedAt, items: { create: await withCatalogVat(tx, lines) } },
+        data: { transactionAt: data.receivedAt, items: { create: items } },
       });
     } else if (lines.length > 0 && warehouseId) {
       await createOrderImport(tx, order, warehouseId, data.receivedAt, lines, user?.id);

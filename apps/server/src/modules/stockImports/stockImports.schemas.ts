@@ -6,10 +6,11 @@ export const stockImportTypeEnum = z.enum(["PURCHASE", "OTHER"]);
 export const stockItemSchema = z.object({
   productId: z.string().min(1),
   quantity: z.coerce.number().positive(),
-  // Tuỳ chọn: trống = server lấy giá nhập theo NCC của phiếu, NCC chưa có giá thì 0 (`resolveImportCostPrices`).
-  // Người không có quyền xem giá thì server bỏ qua trường này. `""`/null về undefined trước khi coerce — coerce
-  // thẳng biến chuỗi rỗng thành 0, mất phân biệt "để trống" với "giá 0".
-  costPrice: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().nonnegative().optional()),
+  // GIÁ XUẤT. Tuỳ chọn: trống = server lấy giá vốn hàng hoá trong danh mục. `""`/null về undefined trước khi
+  // coerce — coerce thẳng biến chuỗi rỗng thành 0, mất phân biệt "để trống" với "giá 0".
+  // KHÔNG nhận `costPrice`: giá nhập luôn do server tính (`resolveImportPrices`). App bản cũ còn gửi trường đó,
+  // Zod bỏ qua.
+  exportPrice: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().nonnegative().optional()),
   // Phần trăm (8 = 8%). Không gửi = lấy VAT danh mục (`withCatalogVat`); `null` = cố ý không VAT.
   // KHÔNG dùng z.coerce: coerce biến `null` thành 0, mất phân biệt "để trống" với "0%".
   vatPercent: z.number().min(0, "VAT phải ≥ 0").max(100, "VAT tối đa 100%").nullable().optional(),

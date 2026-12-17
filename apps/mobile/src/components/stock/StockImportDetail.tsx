@@ -6,7 +6,7 @@ import { useStockImport } from "@/hooks/useStockImports";
 import { formatCurrency, formatDateVN, formatNumber, labels } from "@/lib/format";
 import { useCan } from "@/lib/permissions";
 import { spacing } from "@/lib/theme";
-import { formatVatPercent, shopLabel, stockImportTotal, stockImportVatTotal, withVat } from "./stockImport";
+import { formatVatPercent, shopLabel, stockImportExportTotal, stockImportTotal, stockImportVatTotal, withVat } from "./stockImport";
 
 /**
  * Chi tiết chỉ đọc. Không có Trạng thái (phiếu luôn COMPLETED) và không có Khách hàng (phiếu nhập
@@ -43,6 +43,7 @@ export function StockImportDetail() {
               <InfoRow label="Ghi chú" value={row.note || "—"} />
               {seePrices && <InfoRow label="Tổng tiền vốn" value={formatCurrency(stockImportTotal(row))} />}
               {seePrices && <InfoRow label="Tổng tiền có VAT" value={formatCurrency(stockImportVatTotal(row))} />}
+              <InfoRow label="Tổng tiền xuất" value={formatCurrency(stockImportExportTotal(row))} />
             </CardBody>
           </Card>
           {row.items.map((item) => (
@@ -60,6 +61,8 @@ export function StockImportDetail() {
                     <InfoRow label="Tiền vốn VAT" value={formatCurrency(withVat(item.costAmount ?? 0, item.vatPercent))} />
                   </>
                 )}
+                <InfoRow label="Giá xuất" value={formatCurrency(item.exportPrice)} />
+                <InfoRow label="Thành tiền xuất" value={formatCurrency(Number(item.quantity) * Number(item.exportPrice))} />
                 <InfoRow label="Ghi chú" value={item.note || "—"} />
               </CardBody>
             </Card>

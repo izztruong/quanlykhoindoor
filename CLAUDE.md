@@ -245,10 +245,12 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - **GIÁ NHẬP chỉ trả cho người có `SUPPLIER_PRICES.VIEW`** ("Giá theo NCC") — `StockImportItem.costPrice`/`costAmount`,
   tổng tiền vốn của danh sách phiếu nhập, `ProductSupplierPrice.importPrice`, đơn giá/thành tiền Tổng hợp đặt NCC.
   Server tự xoá (`utils/importPrice.ts` → `hideImportPrices`, `canSeeImportPrices`); endpoint mới trả giá nhập mà quên
-  gọi là hở. Cố ý KHÔNG áp ở Invoice processing, Order bánh và tool MCP. Giá xuất (`Product.costPrice`) vẫn hiện.
-  Ghi phiếu nhập: giá **trống → server lấy giá nhập theo NCC của phiếu, chưa có thì 0** (`resolveImportCostPrices`,
-  cả POST/PUT/Excel); người không có quyền thì server **bỏ qua giá họ gửi**, và ở PUT giữ giá dòng cũ cùng hàng
-  (`keepPreviousCostPrices`) — họ không thấy giá cũ nên không gửi lại được.
+  gọi là hở. Cố ý KHÔNG áp ở Invoice processing, Order bánh và tool MCP. Giá xuất vẫn hiện.
+- **Phiếu nhập: người dùng chỉ gõ GIÁ XUẤT, giá nhập do server tính** (`resolveImportPrices`, cả POST/PUT/Excel).
+  `StockImportItem.exportPrice` **chốt vào dòng**: trống thì lấy `Product.costPrice`. `costPrice` = giá nhập theo NCC của
+  phiếu, NCC chưa khai giá thì **bằng giá xuất**; server bỏ qua mọi `costPrice` client gửi. PUT tạo lại dòng nên dòng còn
+  nguyên hàng + giá xuất + NCC phải **giữ giá nhập cũ**, không thì sửa ghi chú phiếu cũ là tiền vốn nhảy theo giá NCC mới.
+  Phiếu tự sinh (`bakeryOrders`, `internalOrders`) lấy giá nhập từ đơn, giá xuất qua `withCatalogExportPrice`.
 - **`StockImportItem.vatPercent` CHỐT vào dòng** (chỉ để hiển thị giá/thành tiền có VAT; Check Cost không đọc).
   Mọi đường ghi dòng phiếu nhập — POST/PUT/bulk-import ở `stockImports` **và** phiếu tự sinh ở `bakeryOrders` —
   phải đi qua `withCatalogVat` (`utils/vat.ts`): thiếu trường thì lấy VAT danh mục, `null` = cố ý không VAT.

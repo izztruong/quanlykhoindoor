@@ -9,13 +9,7 @@ import { deleteImages, isStorageConfigured, putImage, signedImageUrl } from "../
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import { HttpError } from "../../utils/httpError";
 import { withCatalogVat } from "../../utils/vat";
-import {
-  canSeeImportPrices,
-  dropCostPrices,
-  hideImportPrices,
-  keepPreviousCostPrices,
-  resolveImportCostPrices,
-} from "../../utils/importPrice";
+import { canSeeImportPrices, hideImportPrices, resolveImportPrices } from "../../utils/importPrice";
 import {
   MAX_IMAGES_PER_IMPORT,
   stockImportByCodesSchema,
@@ -109,43 +103,27 @@ async function affectedCostChecks(shopUserId: string | null, ...moments: (Date |
 }
 
 /**
- * Dòng "Tổng tiền xuất" dưới danh sách: Σ SL × giá vốn HIỆN TẠI của hàng hoá (`Product.costPrice`) trên
- * CẢ bộ lọc. Giá xuất cố ý đọc danh mục lúc xem, không chốt vào phiếu — đổi giá vốn thì số này đổi theo.
- * Cộng SL theo hàng trước rồi mới nhân giá, nên số nhóm chỉ bằng số hàng hoá, không phải số dòng phiếu.
- * Nhận đúng `where` của danh sách (kể cả phạm vi chủ kho) để không lệch bộ lọc và không lộ kho khác.
+ * Hai dòng tổng dưới danh sách phải cộng theo từng dòng phiếu, trên CẢ bộ lọc. Nhận đúng `where` của danh sách
+ * (kể cả phạm vi chủ kho) để không lệch bộ lọc và không lộ kho khác.
+ *  - "Tổng tiền xuất": Σ SL × giá xuất CHỐT trên dòng.
+ *  - "Tổng tiền vốn VAT": VAT% cũng đọc từ dòng, không đọc danh mục. Làm tròn TỪNG DÒNG tới đồng rồi mới cộng —
+ *    y như `withVat` ở `web/src/lib/vat.ts` mà cột từng phiếu và trang chi tiết dùng — để tổng theo bộ lọc khớp
+ *    tuyệt đối với cộng tay các phiếu (gộp theo mức VAT rồi làm tròn một lần sẽ lệch vài đồng).
  */
-async function sumExportAmount(where: Prisma.StockImportWhereInput): Promise<number> {
-  const groups = await prisma.stockImportItem.groupBy({
-    by: ["productId"],
-    where: { stockImport: where },
-    _sum: { quantity: true },
-  });
-  if (groups.length === 0) return 0;
-  const products = await prisma.product.findMany({
-    where: { id: { in: groups.map((g) => g.productId) } },
-    select: { id: true, costPrice: true },
-  });
-  const price = new Map(products.map((p) => [p.id, Number(p.costPrice)]));
-  const total = groups.reduce((sum, g) => sum + Number(g._sum.quantity ?? 0) * (price.get(g.productId) ?? 0), 0);
-  return Math.round(total * 100) / 100;
-}
-
-/**
- * Dòng "Tổng tiền vốn VAT" dưới danh sách: Σ thành tiền có VAT của CẢ bộ lọc. VAT% đọc từ DÒNG phiếu (đã
- * chốt lúc lập), không đọc danh mục. Làm tròn TỪNG DÒNG tới đồng rồi mới cộng — y như `withVat` ở
- * `web/src/lib/vat.ts` mà cột từng phiếu và trang chi tiết dùng — để tổng theo bộ lọc khớp tuyệt đối với
- * cộng tay các phiếu (gộp theo mức VAT rồi làm tròn một lần sẽ lệch vài đồng). Cùng `where` của danh sách.
- */
-async function sumCostAmountVat(where: Prisma.StockImportWhereInput): Promise<number> {
+async function sumLineAmounts(where: Prisma.StockImportWhereInput): Promise<{ exportAmount: number; costAmountVat: number }> {
   const lines = await prisma.stockImportItem.findMany({
     where: { stockImport: where },
-    select: { costAmount: true, vatPercent: true },
+    select: { quantity: true, exportPrice: true, costAmount: true, vatPercent: true },
   });
-  return lines.reduce((sum, line) => {
+  let exportAmount = 0;
+  let costAmountVat = 0;
+  for (const line of lines) {
+    exportAmount += Number(line.quantity) * Number(line.exportPrice);
     const pct = line.vatPercent == null ? 0 : Number(line.vatPercent);
     const factor = Number.isFinite(pct) && pct > 0 ? 1 + pct / 100 : 1;
-    return sum + Math.round(Number(line.costAmount) * factor);
-  }, 0);
+    costAmountVat += Math.round(Number(line.costAmount) * factor);
+  }
+  return { exportAmount: Math.round(exportAmount * 100) / 100, costAmountVat };
 }
 
 stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res) => {
@@ -161,7 +139,7 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     transactionAt: from || to ? { gte: from, lte: to } : undefined,
   };
 
-  const [rows, total, sum, exportAmount, costAmountVat] = await Promise.all([
+  const [rows, total, sum, lineSums] = await Promise.all([
     prisma.stockImport.findMany({
       where,
       orderBy: { transactionAt: "desc" },
@@ -173,11 +151,10 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     // Dòng "Tổng tiền" dưới bảng cộng cột "Tổng tiền vốn" của CẢ bộ lọc, không phải của trang đang xem —
     // cùng `where` (kể cả phạm vi chủ kho) nên không lộ số của kho quán khác.
     prisma.stockImportItem.aggregate({ where: { stockImport: where }, _sum: { costAmount: true } }),
-    sumExportAmount(where),
-    sumCostAmountVat(where),
+    sumLineAmounts(where),
   ]);
 
-  // Tổng tiền vốn là giá nhập — ẩn như từng dòng. Tổng tiền xuất đọc giá danh mục nên vẫn trả.
+  // Tổng tiền vốn là giá nhập — ẩn như từng dòng. Giá xuất thì ai xem được phiếu cũng thấy.
   const seePrices = canSeeImportPrices(req.user);
   res.json({
     items: rows.map((row) => toApiRowFor(row, req.user)),
@@ -185,8 +162,8 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
     page,
     pageSize,
     sumCostAmount: seePrices ? Number(sum._sum.costAmount ?? 0) : null,
-    sumCostAmountVat: seePrices ? costAmountVat : null,
-    sumExportAmount: exportAmount,
+    sumCostAmountVat: seePrices ? lineSums.costAmountVat : null,
+    sumExportAmount: lineSums.exportAmount,
   });
 });
 
@@ -204,10 +181,10 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
   });
   if (!warehouse) throw new HttpError(404, "Không tìm thấy kho hàng");
 
-  // Giá trống (hoặc người không có quyền xem giá) → giá nhập theo NCC của phiếu, không có thì 0.
-  const priced = await resolveImportCostPrices(
+  // Giá xuất gõ trên phiếu (trống → giá hàng hoá); giá nhập tự tính từ giá NCC, không có thì bằng giá xuất.
+  const priced = await resolveImportPrices(
     prisma,
-    (canSeeImportPrices(req.user) ? data.items : dropCostPrices(data.items)).map((it) => ({ ...it, supplierId: data.supplierId })),
+    data.items.map((it) => ({ ...it, supplierId: data.supplierId })),
   );
   const lines = await withCatalogVat(prisma, priced);
   const item = await prisma.stockImport.create({
@@ -230,6 +207,7 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
           quantity: it.quantity,
           costPrice: it.costPrice,
           costAmount: it.quantity * it.costPrice,
+          exportPrice: it.exportPrice,
           vatPercent: it.vatPercent,
           note: it.note,
         })),
@@ -251,7 +229,7 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
  * ADD+EDIT vì nó ghi đè theo `code`; tiền lệ cho "thêm mới thuần" là `otherExpenses`/`shiftExpenses`.
  *
  * Gộp mọi phép kiểm thành một query mỗi loại thay vì lặp `POST /` N lần (N phiếu × 4 query ≈ 800
- * round-trip Neon cho một file 200 phiếu). Vẫn giữ đủ 4 chốt của `POST /`: kho thuộc quán, giá trống → giá NCC → 0,
+ * round-trip Neon cho một file 200 phiếu). Vẫn giữ đủ 4 chốt của `POST /`: kho thuộc quán, luật giá của `resolveImportPrices`,
  * `status: "COMPLETED"`, `costAmount = SL × giá`.
  */
 stockImportsRouter.post("/bulk-import", requirePermission("STOCK_IMPORTS"), async (req, res) => {
@@ -349,12 +327,11 @@ stockImportsRouter.post("/bulk-import", requirePermission("STOCK_IMPORTS"), asyn
       }
       const idByCode = new Map(created.map((row) => [row.code, row.id]));
 
-      // Ô giá trống trong file (hoặc người không có quyền xem giá) → giá nhập theo NCC của phiếu, không có thì 0.
-      const seePrices = canSeeImportPrices(req.user);
-      const priced = await resolveImportCostPrices(
+      // Cột giá trong file là GIÁ XUẤT (trống → giá hàng hoá); giá nhập tự tính — cùng luật với POST /.
+      const priced = await resolveImportPrices(
         tx,
         items.flatMap((it, index) =>
-          (seePrices ? it.items : dropCostPrices(it.items)).map((line) => ({
+          it.items.map((line) => ({
             ...line,
             supplierId: it.supplierId,
             stockImportId: idByCode.get(codes[index]!)!,
@@ -369,6 +346,7 @@ stockImportsRouter.post("/bulk-import", requirePermission("STOCK_IMPORTS"), asyn
           quantity: line.quantity,
           costPrice: line.costPrice,
           costAmount: line.quantity * line.costPrice,
+          exportPrice: line.exportPrice,
           vatPercent: line.vatPercent,
           note: line.note,
         })),
@@ -415,12 +393,11 @@ stockImportsRouter.put("/:id", requirePermission("STOCK_IMPORTS"), async (req, r
     throw new HttpError(400, "Không đổi được kho của phiếu đã lưu — hãy xoá phiếu và tạo lại");
   }
 
-  // Giá: người có quyền thấy giá cũ trên form nên ô trống = cố ý tra lại giá NCC. Người KHÔNG có quyền không thấy
-  // giá cũ → giữ giá dòng cũ cùng hàng, dòng mới mới tra (xem `keepPreviousCostPrices`).
-  const ownLines = canSeeImportPrices(req.user) ? data.items : keepPreviousCostPrices(dropCostPrices(data.items), existing.items);
-  const priced = await resolveImportCostPrices(
+  // Dòng không đổi hàng/giá xuất giữ giá nhập đã lưu; đổi NCC thì tính lại cả phiếu (xem `resolveImportPrices`).
+  const priced = await resolveImportPrices(
     prisma,
-    ownLines.map((it) => ({ ...it, supplierId: data.supplierId })),
+    data.items.map((it) => ({ ...it, supplierId: data.supplierId })),
+    data.supplierId === existing.supplierId ? existing.items : [],
   );
   // PUT xoá rồi tạo lại dòng, nên dòng không gửi `vatPercent` sẽ về VAT danh mục — form sửa phải gửi lại số cũ.
   const lines = await withCatalogVat(prisma, priced);
@@ -442,6 +419,7 @@ stockImportsRouter.put("/:id", requirePermission("STOCK_IMPORTS"), async (req, r
             quantity: it.quantity,
             costPrice: it.costPrice,
             costAmount: it.quantity * it.costPrice,
+            exportPrice: it.exportPrice,
             vatPercent: it.vatPercent,
             note: it.note,
           })),
