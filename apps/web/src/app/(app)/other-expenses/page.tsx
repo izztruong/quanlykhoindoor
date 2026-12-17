@@ -21,6 +21,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { parsePage, parsePageSize, useListUrlState } from "@/hooks/useListUrlState";
 import { useMemo, useState } from "react";
+import { joinIds, MultiSelect, splitIds } from "@/components/ui/MultiSelect";
 
 export default function OtherExpensesPage() {
   const { data: currentUser } = useCurrentUser();
@@ -203,14 +204,12 @@ export default function OtherExpensesPage() {
           </div>
           <div className="w-48">
             <label className="mb-1 block text-xs font-medium text-slate-500">Quán chi</label>
-            <Select value={filter.shopId} onChange={(e) => setFilter((f) => ({ ...f, shopId: e.target.value }))}>
-              <option value="">Tất cả quán</option>
-              {shops.map((shop) => (
-                <option key={shop.id} value={shop.id}>
-                  {shop.name}
-                </option>
-              ))}
-            </Select>
+            <MultiSelect
+              options={shops.map((shop) => ({ value: shop.id, label: shop.name }))}
+              value={splitIds(filter.shopId)}
+              onChange={(ids) => setFilter((f) => ({ ...f, shopId: joinIds(ids) }))}
+              allLabel="Tất cả quán"
+            />
           </div>
           <div className="w-48">
             <label className="mb-1 block text-xs font-medium text-slate-500">Loại chi</label>

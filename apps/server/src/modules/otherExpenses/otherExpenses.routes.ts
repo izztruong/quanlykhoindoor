@@ -4,6 +4,7 @@ import { prisma } from "../../config/db";
 import type { Prisma } from "../../generated/prisma/client";
 import { assertOwner, ownerWhere, requirePermission } from "../../middleware/auth";
 import { HttpError } from "../../utils/httpError";
+import { idFilter, parseIdList } from "../../utils/idList";
 import { deleteImages, isStorageConfigured, putImage, signedImageUrl } from "../../utils/objectStorage";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import {
@@ -93,7 +94,7 @@ otherExpensesRouter.get("/", requirePermission("OTHER_EXPENSES"), async (req, re
     spentAt: from || to ? { gte: from, lte: to } : undefined,
     content: search ? { contains: search, mode: "insensitive" } : undefined,
     // Lọc theo quán chi (khoản chi THUỘC VỀ quán nào) — khác hẳn phạm vi dữ liệu bên dưới.
-    shopId: shopId || undefined,
+    shopId: idFilter(parseIdList(shopId)),
     category: categoryFilter,
     // Phạm vi SELF chỉ thấy khoản chi MÌNH TẠO; ALL thấy hết. Cố ý vẫn theo createdById chứ không
     // theo shopId, giống expenseProposals: đổi sang shopId là đổi luật ai thấy gì ở cả hai sổ.

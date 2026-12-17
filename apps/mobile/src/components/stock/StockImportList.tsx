@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { DataList } from "@/components/ui/DataList";
 import { ErrorState, Screen } from "@/components/ui/Screen";
 import { ListRowCard } from "@/components/ui/ListRowCard";
+import { MultiSelect, selectedIdsLabel } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import { useSuppliers, useWarehouses } from "@/hooks/useCatalog";
 import { useFilterSheet } from "@/hooks/useFilterSheet";
@@ -53,7 +54,7 @@ export function StockImportList() {
                 onOpen={filter.openSheet}
                 summary={[
                   formatRangeLabel(f.range),
-                  warehouses.data?.find((w) => w.id === f.warehouseId)?.name,
+                  selectedIdsLabel(warehouses.data, f.warehouseId, "kho"),
                   suppliers.data?.find((s) => s.id === f.supplierId)?.name,
                 ].filter((s): s is string => !!s)}
               />
@@ -87,8 +88,9 @@ export function StockImportList() {
               <DateRangeFilter value={filter.draft.range} onChange={(range) => filter.patchDraft({ range })} />
               {warehouses.error && <ErrorState message={warehouses.error.message} />}
               {scopeAll ? (
-                <Select
+                <MultiSelect
                   label="Kho"
+                  unit="kho"
                   emptyLabel="Tất cả kho"
                   value={filter.draft.warehouseId}
                   options={(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name, sublabel: w.shopUser?.name }))}

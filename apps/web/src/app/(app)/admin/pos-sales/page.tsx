@@ -18,7 +18,7 @@ import {
 } from "@/hooks/usePosSales";
 import { useUserOptions } from "@/hooks/useUsers";
 import { ApiError } from "@/lib/api-client";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import {
   actionGroupKey,
   aggregateSoldCells,
@@ -81,16 +81,7 @@ export default function PosSalesPage() {
     // Ghi mẫu dạng dd/mm/yyyy cho khớp thói quen VN. Phần nhập còn đọc được dd-mm-yyyy, yyyy-mm-dd và
     // ô ngày-giờ thật của Excel — xem lib/posSaleDate.ts.
     sheet.addRow(sanitizeExcelRow(["20/09/2026 14:35", "Bạc Xỉu (L)", 2]));
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "mau-doanh-so-pos.xlsx";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    await downloadWorkbook(workbook, "mau-doanh-so-pos.xlsx");
   }
 
   /** Gửi các ô đã đọc lên server. Tách riêng để dùng lại được sau khi ánh xạ xong, không phải chọn lại file. */

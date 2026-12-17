@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../../config/db";
 import { requirePermission } from "../../middleware/auth";
+import { idFilter } from "../../utils/idList";
 import { parsePagination } from "../../utils/pagination";
 import { parseDateOnly, vnDayStartMs } from "../../utils/vnTime";
 import { bakeryOrderNotifications } from "../notifications/notifications.service";
@@ -57,7 +58,7 @@ bakeryOrdersRouter.get("/", requirePermission("BAKERY_ORDERS", "VIEW"), async (r
       bakeryOrderScopeWhere(req.user),
       {
         status: query.status.length > 0 ? { in: query.status } : undefined,
-        shopUserId: query.shopUserId,
+        shopUserId: idFilter(query.shopUserId),
         supplierId: query.supplierId,
         createdAt,
       },

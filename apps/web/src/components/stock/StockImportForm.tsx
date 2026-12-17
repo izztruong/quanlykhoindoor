@@ -43,8 +43,10 @@ const formSchema = z.object({
       z.object({
         productId: z.string().min(1, "Chọn hàng hoá"),
         quantity: z.number().positive("Số lượng phải > 0"),
-        // Ô rỗng = null → không gửi, server lấy giá hàng hoá. Giá NHẬP không có ô: server tự tính lúc lưu.
+        // Ô rỗng = null → không gửi, server lấy giá hàng hoá.
         exportPrice: z.number().nonnegative("Giá xuất phải ≥ 0").nullable(),
+        // Chỉ có ô khi SỬA phiếu và có quyền "Giá theo NCC". Rỗng = null → không gửi, server tự tính giá nhập.
+        importPrice: z.number().nonnegative("Giá nhập phải ≥ 0").nullable(),
         // Ô rỗng = null (không VAT). Chốt vào dòng khi lưu — đổi VAT danh mục về sau không làm đổi phiếu này.
         vatPercent: z.number().min(0, "VAT phải ≥ 0").max(100, "VAT tối đa 100%").nullable(),
         note: z.string().optional(),
@@ -81,6 +83,8 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
 
   const isEdit = Boolean(existing);
   const mutation = isEdit ? updateImport : createImport;
+  // Ô giá nhập chỉ có ở form SỬA — form tạo vẫn để server tự tính. Server cũng tự chốt quyền, đây chỉ là hiển thị.
+  const showImportPrice = isEdit && seePrices;
 
   const {
     register,
@@ -106,6 +110,9 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
             quantity: Number(it.quantity),
             // Giữ đúng số đã chốt: dòng không đổi giá xuất thì server giữ luôn giá nhập cũ.
             exportPrice: Number(it.exportPrice),
+            // Giá nhập đang lưu. 0 nghĩa "chưa có giá" (luật cũ) nên để trống cho server tính lại; người không có
+            // quyền thì server trả null, ô cũng không hiện.
+            importPrice: it.costPrice != null && Number(it.costPrice) > 0 ? Number(it.costPrice) : null,
             // Gửi lại đúng số đã chốt: PUT tạo lại dòng, thiếu trường này là server điền VAT danh mục.
             vatPercent: it.vatPercent != null ? Number(it.vatPercent) : null,
             note: it.note ?? "",
@@ -118,7 +125,7 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
           warehouseId: "",
           supplierId: "",
           note: "",
-          items: [{ productId: "", quantity: 1, exportPrice: null, vatPercent: null, note: "" }],
+          items: [{ productId: "", quantity: 1, exportPrice: null, importPrice: null, vatPercent: null, note: "" }],
         },
   });
 
@@ -131,6 +138,18 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
   // Chỉ có tổng tiền XUẤT: giá nhập server mới biết (giá NCC, không có thì bằng giá xuất).
   const totalExport = items.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.exportPrice) || 0), 0);
   const hasBlankPrice = items.some((it) => it.productId && it.exportPrice == null);
+  // Tổng tiền vốn chỉ cộng dòng đã có giá nhập; dòng trống server mới tính được.
+  const totalImport = items.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.importPrice) || 0), 0);
+  const hasBlankImportPrice = items.some((it) => it.productId && it.importPrice == null);
+
+  /**
+   * Đổi NCC trên form sửa: giá nhập đang hiện là giá của NCC cũ, giữ lại là ghi giá NCC cũ cho phiếu NCC mới. Xoá
+   * trống để server tính lại theo NCC mới — đúng luật "đổi NCC thì tính lại cả phiếu" của `resolveImportPrices`.
+   */
+  function clearImportPrices() {
+    if (!showImportPrice) return;
+    items.forEach((_, index) => setValue(`items.${index}.importPrice`, null));
+  }
 
   // `products` chỉ có hàng đang dùng. Phiếu cũ có thể chứa hàng đã ngừng dùng, nên gộp hàng của phiếu
   // vào để ô chọn vẫn hiện đúng tên thay vì trông như trống (giá trị vẫn giữ, chỉ mất nhãn).
@@ -146,10 +165,14 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
     return list.map((p) => ({ value: p.id, label: `${p.name} (${p.code})`, sublabel: p.unit?.name }));
   }, [products, existing]);
 
-  /** Đổi hàng trên một dòng: gợi ý giá xuất và VAT theo danh mục, cả hai vẫn sửa tay được. */
+  /**
+   * Đổi hàng trên một dòng: gợi ý giá xuất và VAT theo danh mục, cả hai vẫn sửa tay được. Giá nhập xoá trống — giá
+   * đang hiện thuộc hàng cũ; để trống thì server tra giá NCC cho hàng mới.
+   */
   function pickProduct(index: number, productId: string) {
     const product = products.find((p) => p.id === productId);
     setValue(`items.${index}.exportPrice`, product ? Number(product.costPrice) : null);
+    setValue(`items.${index}.importPrice`, null);
     setValue(`items.${index}.vatPercent`, product?.vatPercent != null ? Number(product.vatPercent) : null);
   }
 
@@ -162,9 +185,11 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
       transactionAt: new Date(values.transactionAt).toISOString(),
       // Giá xuất trống → không gửi trường, server lấy giá hàng hoá. Không thấy ô VAT thì lúc tạo không gửi VAT
       // (server lấy theo danh mục); lúc sửa thì gửi lại số cũ, vì PUT tạo lại dòng.
-      items: values.items.map(({ exportPrice, vatPercent, ...it }) => ({
+      // Giá nhập chỉ gửi khi có ô và có số; trống → server tự tính.
+      items: values.items.map(({ exportPrice, importPrice, vatPercent, ...it }) => ({
         ...it,
         ...(exportPrice != null ? { exportPrice } : {}),
+        ...(showImportPrice && importPrice != null ? { importPrice } : {}),
         ...(seePrices || isEdit ? { vatPercent } : {}),
         note: it.note || undefined,
       })),
@@ -238,7 +263,7 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
 
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium text-slate-600">Nhà cung cấp</label>
-              <Select {...register("supplierId")}>
+              <Select {...register("supplierId", { onChange: clearImportPrices })}>
                 <option value="">Chọn nhà cung cấp</option>
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -283,7 +308,7 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => append({ productId: "", quantity: 1, exportPrice: null, vatPercent: null, note: "" })}
+              onClick={() => append({ productId: "", quantity: 1, exportPrice: null, importPrice: null, vatPercent: null, note: "" })}
             >
               <Plus size={14} />
               Thêm dòng
@@ -294,7 +319,13 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
               return (
                 <div
                   key={field.id}
-                  className={`grid grid-cols-1 items-end gap-3 ${seePrices ? "md:grid-cols-[1fr_110px_130px_100px_1fr_40px]" : "md:grid-cols-[1fr_110px_130px_1fr_40px]"}`}
+                  className={`grid grid-cols-1 items-end gap-3 ${
+                    showImportPrice
+                      ? "md:grid-cols-[1fr_110px_130px_130px_100px_1fr_40px]"
+                      : seePrices
+                        ? "md:grid-cols-[1fr_110px_130px_100px_1fr_40px]"
+                        : "md:grid-cols-[1fr_110px_130px_1fr_40px]"
+                  }`}
                 >
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-medium text-slate-500">Hàng hoá</label>
@@ -338,6 +369,23 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
                       <p className="text-xs text-red-600">{errors.items[index]?.exportPrice?.message}</p>
                     )}
                   </div>
+                  {showImportPrice && (
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-medium text-slate-500">Giá nhập</label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="Trống = tự tính"
+                        {...register(`items.${index}.importPrice` as const, {
+                          // Ô rỗng → null (server tính theo giá NCC, không có thì bằng giá xuất), không phải NaN/0.
+                          setValueAs: (v) => (v === "" || v == null ? null : Number(v)),
+                        })}
+                      />
+                      {errors.items?.[index]?.importPrice && (
+                        <p className="text-xs text-red-600">{errors.items[index]?.importPrice?.message}</p>
+                      )}
+                    </div>
+                  )}
                   {seePrices && (
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-medium text-slate-500">VAT (%)</label>
@@ -377,6 +425,18 @@ export function StockImportForm({ existing }: { existing?: StockImport }) {
               </div>
               {hasBlankPrice && (
                 <p className="text-xs text-slate-400">Dòng để trống giá xuất sẽ lấy giá hàng hoá khi lưu — chưa tính vào tổng.</p>
+              )}
+              {showImportPrice && (
+                <>
+                  <div>
+                    Tổng tiền vốn: <span className="ml-2 font-semibold text-slate-800">{formatCurrency(totalImport)}</span>
+                  </div>
+                  {hasBlankImportPrice && (
+                    <p className="text-xs text-slate-400">
+                      Dòng để trống giá nhập sẽ tự tính khi lưu (giá theo NCC, chưa có thì bằng giá xuất) — chưa tính vào tổng.
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </CardBody>

@@ -9,7 +9,7 @@ import {
   type OtherExpenseListResult,
 } from "@/hooks/useOtherExpenses";
 import { ApiError, api } from "@/lib/api-client";
-import { exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
 import { OTHER_EXPENSE_CATEGORY_OPTIONS, formatDateOnly, formatDateTime, labels } from "@/lib/format";
 import {
   COL,
@@ -69,16 +69,7 @@ export function OtherExpenseExcelActions({ filter, scopeAll }: OtherExpenseExcel
     const sampleShop = shops[0]?.name ?? "Tên quán";
     sheet.addRow(sanitizeExcelRow(["01/09/2026", sampleShop, "Sửa máy xay", "lần", 1, 250000, "", "Khác"]));
 
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "mau-chi-ngoai.xlsx";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    await downloadWorkbook(workbook, "mau-chi-ngoai.xlsx");
   }
 
   async function handleExport() {

@@ -11,6 +11,7 @@ import { OtherExpenseImageViewer } from "@/components/otherExpenses/OtherExpense
 import { Button } from "@/components/ui/Button";
 import { DataList } from "@/components/ui/DataList";
 import { ListRowCard, RowAction } from "@/components/ui/ListRowCard";
+import { MultiSelect, selectedIdsLabel } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFilterSheet } from "@/hooks/useFilterSheet";
@@ -69,7 +70,7 @@ export default function OtherExpensesScreen() {
   }
 
   const summary = [formatRangeLabel(applied.range)];
-  const shopName = shops.find((s) => s.id === applied.shopId)?.name;
+  const shopName = selectedIdsLabel(shops, applied.shopId);
   if (shopName) summary.push(shopName);
   if (applied.category) summary.push(labels.otherExpenseCategory(applied.category));
 
@@ -156,7 +157,7 @@ export default function OtherExpensesScreen() {
         <DateRangeFilter value={draft.range} onChange={(range) => filter.patchDraft({ range })} label="Ngày chi" />
         {/* Hiện cho mọi người, không chỉ scopeAll: kế toán ghi hộ nhiều quán nên ngay trong phạm
             vi của mình cũng cần tách ra xem. */}
-        <Select
+        <MultiSelect
           label="Quán chi"
           value={draft.shopId}
           onChange={(shopId) => filter.patchDraft({ shopId })}

@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataList } from "@/components/ui/DataList";
 import { ListRowCard, RowAction } from "@/components/ui/ListRowCard";
+import { MultiSelect, selectedIdsLabel } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFilterSheet } from "@/hooks/useFilterSheet";
@@ -89,7 +90,7 @@ export default function ShiftExpensesScreen() {
   const summary = [formatRangeLabel(applied.range)];
   const typeLabel = SHIFT_EXPENSE_TYPE_OPTIONS.find((o) => o.value === applied.type)?.label;
   if (typeLabel) summary.push(typeLabel);
-  const shopName = users.find((u) => u.id === applied.createdById)?.name;
+  const shopName = selectedIdsLabel(users, applied.createdById);
   if (shopName) summary.push(shopName);
 
   const header = (
@@ -214,7 +215,7 @@ export default function ShiftExpensesScreen() {
           searchable={false}
         />
         {scopeAll ? (
-          <Select
+          <MultiSelect
             label="Quán"
             value={draft.createdById}
             onChange={(createdById) => filter.patchDraft({ createdById })}

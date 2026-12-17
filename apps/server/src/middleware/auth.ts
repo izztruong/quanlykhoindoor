@@ -4,6 +4,7 @@ import { prisma } from "../config/db";
 import { env } from "../config/env";
 import { SCOPE_ALL_CODE, type PermissionAction, type PermissionResource } from "../modules/roles/permissions";
 import { HttpError } from "../utils/httpError";
+import { idFilter, parseIdList } from "../utils/idList";
 
 /** Nội dung JWT — chỉ định danh. Quyền KHÔNG nằm trong token, xem requireAuth. */
 export interface TokenPayload {
@@ -170,6 +171,15 @@ export function requireAnyPermission(...codes: `${PermissionResource}.${Permissi
  */
 export function ownerWhere(user: AuthUser | undefined, requestedCreatedById?: string): string | undefined {
   if (user?.scope === "ALL") return requestedCreatedById || undefined;
+  return user?.id ?? "__none__";
+}
+
+/**
+ * Bản nhiều id của `ownerWhere` cho ô lọc chọn nhiều quán (`?createdById=a,b`, xem utils/idList).
+ * Cùng luật phạm vi: "SELF" ép về chính mình và bỏ qua tham số.
+ */
+export function ownerWhereIn(user: AuthUser | undefined, raw: unknown): string | { in: string[] } | undefined {
+  if (user?.scope === "ALL") return idFilter(parseIdList(raw));
   return user?.id ?? "__none__";
 }
 

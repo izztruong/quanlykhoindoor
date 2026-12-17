@@ -12,7 +12,7 @@ import { can } from "@/lib/permissions";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api-client";
 import { formatDateOnly } from "@/lib/dateRange";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import { formatCurrency, formatDateTime, formatNumber, formatPercent, formatSignedPercent, labels } from "@/lib/format";
 import type { CostCheck, CostCheckFinancialSummary, CostCheckReportRow, ProductType } from "@/types";
 import ExcelJS from "exceljs";
@@ -173,16 +173,7 @@ async function exportCostCheckToExcel(costCheck: CostCheck) {
     if (pct !== null) excelRow.getCell(13).numFmt = "+0.0%;-0.0%;0.0%";
   });
 
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `check-cost-${costCheck.code}.xlsx`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  await downloadWorkbook(workbook, `check-cost-${costCheck.code}.xlsx`);
 }
 
 export function CostCheckDetailClient({ id }: { id: string }) {

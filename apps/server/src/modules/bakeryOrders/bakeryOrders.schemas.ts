@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseIdList } from "../../utils/idList";
 
 /**
  * Ngày giao là STRING "YYYY-MM-DD", không `z.coerce.date()` — cùng lý do như `bakerySales.schemas.ts`:
@@ -76,7 +77,8 @@ const statusList = z
 
 export const bakeryOrderListQuerySchema = z.object({
   status: statusList,
-  shopUserId: blankAsUndefined(z.string()),
+  /** Nhiều quán nối bằng dấu phẩy (`a,b`); một id như trước vẫn hợp lệ. */
+  shopUserId: z.string().optional().transform((v) => parseIdList(v)),
   supplierId: blankAsUndefined(z.string()),
   /** Lọc theo NGÀY LẬP đơn (`createdAt`, ngày giờ VN), không theo ngày giao. */
   from: blankAsUndefined(dateOnly),

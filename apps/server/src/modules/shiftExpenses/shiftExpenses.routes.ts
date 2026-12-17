@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { prisma } from "../../config/db";
 import type { Prisma } from "../../generated/prisma/client";
-import { assertOwner, ownerWhere, requirePermission, type AuthUser } from "../../middleware/auth";
+import { assertOwner, ownerWhereIn, requirePermission, type AuthUser } from "../../middleware/auth";
 import { HttpError } from "../../utils/httpError";
 import { deleteImages, isStorageConfigured, putImage, signedImageUrl } from "../../utils/objectStorage";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
@@ -80,8 +80,8 @@ shiftExpensesRouter.get("/", requirePermission("SHIFT_EXPENSES"), async (req, re
     // "true" = đã chi, "false" = chưa chi, giá trị lạ thì bỏ qua bộ lọc như `type` ở trên.
     // Lọc "chưa chi" thì totalAmount bên dưới thành "tổng còn phải chi" — đúng thứ kế toán cần.
     paidAt: paid === "true" ? { not: null } : paid === "false" ? null : undefined,
-    // Phạm vi SELF chỉ thấy khoản chi của mình; ALL thấy hết, lọc theo quán qua ?createdById=.
-    createdById: ownerWhere(req.user, createdById),
+    // Phạm vi SELF chỉ thấy khoản chi của mình; ALL thấy hết, lọc theo quán qua ?createdById= (nhiều quán: `a,b`).
+    createdById: ownerWhereIn(req.user, createdById),
   };
 
   const [items, total, sum] = await Promise.all([

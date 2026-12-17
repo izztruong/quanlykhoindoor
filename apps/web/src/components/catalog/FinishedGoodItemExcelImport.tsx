@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useUnits } from "@/hooks/useCatalog";
 import { ApiError, api } from "@/lib/api-client";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import { parseNumber } from "@/lib/excelParse";
 import { FINISHED_GOOD_CATEGORY_OPTIONS, labels } from "@/lib/format";
 import type { FinishedGoodItem } from "@/types";
@@ -54,20 +54,6 @@ const TEMPLATE_HEADER = COLUMNS.map((c) => c.label);
 const COL = Object.fromEntries(COLUMNS.map((c, i) => [c.key, i + 1])) as Record<(typeof COLUMNS)[number]["key"], number>;
 
 const categoryValueByLabel = new Map(FINISHED_GOOD_CATEGORY_OPTIONS.map((o) => [o.label.toLowerCase(), o.value]));
-
-function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string) {
-  return workbook.xlsx.writeBuffer().then((buffer) => {
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  });
-}
 
 interface FinishedGoodItemExcelImportProps {
   items: FinishedGoodItem[];

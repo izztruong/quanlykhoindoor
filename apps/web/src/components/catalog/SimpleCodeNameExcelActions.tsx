@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ApiError, api } from "@/lib/api-client";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import { useQueryClient } from "@tanstack/react-query";
 import ExcelJS from "exceljs";
 import { ChevronDown, Download } from "lucide-react";
@@ -35,20 +35,6 @@ interface SimpleCodeNameExcelActionsProps {
   fileBaseName: string;
   /** Current search text applied to the catalog table, if any (for the "export filtered" choice). */
   search?: string;
-}
-
-function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string) {
-  return workbook.xlsx.writeBuffer().then((buffer) => {
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  });
 }
 
 export function SimpleCodeNameExcelActions({

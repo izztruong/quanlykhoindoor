@@ -37,7 +37,8 @@ async function catalogExportPrices(db: Pick<Db, "product">, productIds: string[]
  * Chốt hai giá cho dòng phiếu nhập kho (POST, PUT, bulk-import Excel ở `stockImports`):
  *  - GIÁ XUẤT: số người dùng gõ; để trống thì lấy giá vốn hàng hoá trong danh mục.
  *  - GIÁ NHẬP: giá nhập của NCC trên đầu phiếu cho hàng đó; NCC chưa khai giá thì BẰNG GIÁ XUẤT của dòng.
- *    Không ai gõ được giá nhập trên phiếu — muốn đổi thì sửa bảng Giá theo NCC.
+ *  - Ngoại lệ: dòng mang `importPrice` (chỉ PUT, chỉ người có quyền xem giá nhập — route lọc) thì lấy đúng số đó,
+ *    ưu tiên trên cả giá giữ lại lẫn giá NCC.
  *
  * `previous` (chỉ PUT, và chỉ khi phiếu KHÔNG đổi NCC): PUT xoá rồi tạo lại dòng, nên dòng còn nguyên hàng và
  * giá xuất phải giữ giá nhập đã lưu — không thì sửa ghi chú phiếu tháng trước là tiền vốn nhảy theo giá NCC
@@ -46,7 +47,9 @@ async function catalogExportPrices(db: Pick<Db, "product">, productIds: string[]
  *
  * Một query mỗi loại cho cả lô — mỗi dòng tự mang `supplierId` để bulk-import (mỗi phiếu một NCC) dùng chung.
  */
-export async function resolveImportPrices<T extends { productId: string; supplierId: string; exportPrice?: number }>(
+export async function resolveImportPrices<
+  T extends { productId: string; supplierId: string; exportPrice?: number; importPrice?: number },
+>(
   db: Db,
   lines: T[],
   previous: SavedLine[] = [],
@@ -66,7 +69,9 @@ export async function resolveImportPrices<T extends { productId: string; supplie
 
   const withExport = lines.map((it) => {
     const exportPrice = it.exportPrice ?? catalog.get(it.productId) ?? 0;
-    return { ...it, exportPrice, kept: keptCosts.get(`${it.productId}|${exportPrice}`)?.shift() };
+    // Giá gõ tay thắng hết, và không tiêu dòng cũ nào — dòng cũ đó còn để dành cho dòng khác cùng hàng.
+    const kept = it.importPrice ?? keptCosts.get(`${it.productId}|${exportPrice}`)?.shift();
+    return { ...it, exportPrice, kept };
   });
 
   const toResolve = withExport.filter((it) => it.kept === undefined);

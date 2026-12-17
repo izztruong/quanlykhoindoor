@@ -7,7 +7,6 @@ import { Pagination } from "@/components/data-table/Pagination";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { useBakeryOrderList } from "@/hooks/useBakeryOrders";
 import { useUserOptions } from "@/hooks/useUsers";
 import { clampDateRange } from "@/lib/dateRange";
@@ -19,6 +18,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { parsePage, parsePageSize, useListUrlState } from "@/hooks/useListUrlState";
 import { useMemo, useState } from "react";
+import { joinIds, MultiSelect, splitIds } from "@/components/ui/MultiSelect";
 
 /**
  * Mỗi vai trò mở danh sách ra là thấy ngay việc của mình: tiệm bánh thấy đơn chờ xác nhận, người vận
@@ -136,14 +136,12 @@ export default function BakeryOrdersPage() {
           {scopeAll && (
             <div className="w-56">
               <label className="mb-1 block text-xs font-medium text-slate-500">Quán</label>
-              <Select value={filter.shopUserId} onChange={(e) => setFilter((f) => ({ ...f, shopUserId: e.target.value }))}>
-                <option value="">Tất cả quán</option>
-                {shops.map((shop) => (
-                  <option key={shop.id} value={shop.id}>
-                    {shop.name}
-                  </option>
-                ))}
-              </Select>
+              <MultiSelect
+                options={shops.map((shop) => ({ value: shop.id, label: shop.name }))}
+                value={splitIds(filter.shopUserId)}
+                onChange={(ids) => setFilter((f) => ({ ...f, shopUserId: joinIds(ids) }))}
+                allLabel="Tất cả quán"
+              />
             </div>
           )}
           <div className="w-44">

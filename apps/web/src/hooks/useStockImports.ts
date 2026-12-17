@@ -8,8 +8,13 @@ const KEY = "stock-imports";
 export interface StockImportItemInput {
   productId: string;
   quantity: number;
-  /** GIÁ XUẤT. Không gửi = server lấy giá hàng hoá. Giá nhập không gửi được: server tự tính (giá NCC, không có thì bằng giá xuất). */
+  /** GIÁ XUẤT. Không gửi = server lấy giá hàng hoá. */
   exportPrice?: number;
+  /**
+   * GIÁ NHẬP gõ tay — server chỉ nhận ở SỬA phiếu, từ người có quyền "Giá theo NCC" (chỗ khác bị bỏ qua).
+   * Không gửi = server tự tính (giá NCC, không có thì bằng giá xuất; sửa phiếu thì giữ giá cũ của dòng không đổi).
+   */
+  importPrice?: number;
   /** Phần trăm (8 = 8%). Không gửi = server lấy VAT danh mục; `null` = cố ý không VAT. */
   vatPercent?: number | null;
   note?: string;

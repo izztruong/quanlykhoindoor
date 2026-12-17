@@ -9,7 +9,7 @@ import { useProducts } from "@/hooks/useCatalog";
 import { useCreateSalesOrder } from "@/hooks/useSalesOrders";
 import { ApiError } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/auth";
-import { type ExcelColumn, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, type ExcelColumn, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
 import type { Product, ProductType } from "@/types";
 import ExcelJS from "exceljs";
 import { ChevronDown, Download } from "lucide-react";
@@ -79,16 +79,7 @@ export default function NewOrderPage() {
     sheet.columns = ["Tên hàng hoá*", "Số lượng*"].map((header) => ({ header, width: 28 }));
     sheet.getRow(1).font = { bold: true };
     sheet.addRow(sanitizeExcelRow([products[0]?.name ?? "Tên hàng hoá mẫu", 1]));
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "mau-tao-don-hang.xlsx";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    await downloadWorkbook(workbook, "mau-tao-don-hang.xlsx");
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {

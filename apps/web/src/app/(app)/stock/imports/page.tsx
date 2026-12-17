@@ -21,6 +21,7 @@ import { Camera, Plus } from "lucide-react";
 import Link from "next/link";
 import { parsePage, parsePageSize, useListUrlState } from "@/hooks/useListUrlState";
 import { useMemo } from "react";
+import { joinIds, MultiSelect, splitIds } from "@/components/ui/MultiSelect";
 
 export default function StockImportsPage() {
   const { canOpen, can } = useCan();
@@ -158,15 +159,13 @@ export default function StockImportsPage() {
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-500">Kho</label>
               <div className="w-56">
-                <Select value={warehouseId} onChange={(e) => changeWarehouse(e.target.value)}>
-                  <option value="">Tất cả kho</option>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                      {w.shopUser ? ` — ${w.shopUser.name}` : ""}
-                    </option>
-                  ))}
-                </Select>
+                <MultiSelect
+                  options={warehouses.map((w) => ({ value: w.id, label: w.name, sublabel: w.shopUser?.name }))}
+                  value={splitIds(warehouseId)}
+                  onChange={(ids) => changeWarehouse(joinIds(ids))}
+                  allLabel="Tất cả kho"
+                  unit="kho"
+                />
               </div>
             </div>
           )}

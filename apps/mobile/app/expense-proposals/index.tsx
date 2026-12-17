@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataList } from "@/components/ui/DataList";
 import { ListRowCard } from "@/components/ui/ListRowCard";
+import { MultiSelect, selectedIdsLabel } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import type { ExpenseProposalListResult } from "@/hooks/useExpenseProposals";
 import { useFilterSheet } from "@/hooks/useFilterSheet";
@@ -68,7 +69,7 @@ export default function ExpenseProposalsScreen() {
   if (statusLabel) summary.push(statusLabel);
   const creatorName = users.find((u) => u.id === applied.createdById)?.name;
   if (creatorName) summary.push(creatorName);
-  const shopName = shops.find((s) => s.id === applied.shopId)?.name;
+  const shopName = selectedIdsLabel(shops, applied.shopId);
   if (shopName) summary.push(shopName);
 
   const header = (
@@ -150,7 +151,7 @@ export default function ExpenseProposalsScreen() {
           />
         ) : null}
         {scopeAll ? (
-          <Select
+          <MultiSelect
             label="Quán chi"
             value={draft.shopId}
             onChange={(shopId) => filter.patchDraft({ shopId })}

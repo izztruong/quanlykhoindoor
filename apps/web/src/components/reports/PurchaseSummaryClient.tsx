@@ -5,7 +5,6 @@ import { Pagination } from "@/components/data-table/Pagination";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
-import { Select } from "@/components/ui/Select";
 import { useUserOptions } from "@/hooks/useUsers";
 import { api } from "@/lib/api-client";
 import { clampDateRange } from "@/lib/dateRange";
@@ -17,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileSpreadsheet, Filter } from "lucide-react";
 import { useMemo, useState } from "react";
+import { joinIds, MultiSelect, splitIds } from "@/components/ui/MultiSelect";
 
 /**
  * Đơn hàng chỉ còn "đã đặt" (DRAFT) và "đã huỷ". Mặc định chỉ gộp đơn đã đặt — đó là phần còn phải
@@ -198,18 +198,14 @@ export function PurchaseSummaryClient() {
 
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-500">Quán</label>
-              <Select
-                value={filter.createdById}
-                onChange={(e) => setFilter((prev) => ({ ...prev, createdById: e.target.value }))}
-                className="w-48"
-              >
-                <option value="">Tất cả quán</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </Select>
+              <div className="w-48">
+                <MultiSelect
+                  options={users.map((u) => ({ value: u.id, label: u.name }))}
+                  value={splitIds(filter.createdById)}
+                  onChange={(ids) => setFilter((prev) => ({ ...prev, createdById: joinIds(ids) }))}
+                  allLabel="Tất cả quán"
+                />
+              </div>
             </div>
 
             <div className="flex flex-col gap-1">

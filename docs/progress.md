@@ -47,8 +47,21 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
-### Phiếu nhập kho: gõ giá xuất trên phiếu (gợi ý từ hàng hoá), giá nhập tự tính (giá NCC → không có thì bằng giá xuất) — lên `staging` + `main` (17/12), CÓ MIGRATION, CHƯA OTA
-Web + app + Excel (cột 4 đổi "Giá vốn" → "Giá xuất", file mẫu cũ bị từ chối). Phiếu cũ chốt giá xuất theo giá hàng hoá lúc migrate. **Server lên trước rồi mới OTA.**
+### Phiếu nhập kho: người có quyền "Giá theo NCC" sửa được GIÁ NHẬP ở form sửa (web) — lên `staging` + `main` (17/12), chỉ web + server
+Form tạo, Excel, app giữ nguyên (giá nhập tự tính). Đã kiểm: typecheck server + web; curl trên `kho_db` (POST kèm giá bị bỏ, PUT lưu đúng giá,
+PUT không gửi giữ giá cũ, tài khoản không quyền gửi giá bị bỏ). Đã dọn. CHƯA bấm thử trên trình duyệt.
+
+### Ô lọc "Quán" chọn được nhiều quán (ô tích bên phải) — web + app, lên `staging` + `main` (17/12), CHƯA OTA
+Khoản chi khác, Chi chốt ca, Đề xuất chi (Quán chi), Order bánh, Tổng hợp đặt NCC, ô "Kho" phiếu nhập. Doanh số POS giữ một quán.
+Đã kiểm trên `kho_dev_copy`: API 0/1/2 id (2 quán = tổng từng quán, cả tổng tiền; SELF không lọc lấn được) + bấm thử web headless.
+App: typecheck + bundle, CHƯA thử trên máy. Server phải lên trước rồi mới OTA (server cũ đọc `a,b` thành một id → rỗng).
+
+### Mọi file Excel xuất ra (kể cả file mẫu) có viền mọi ô + chữ Times New Roman — lên `staging` + `main` (17/12), chỉ web
+Gom 17 chỗ tự tải file về một hàm `downloadWorkbook`. Đã tải thử headless 17 file trên `kho_dev_copy`: mọi ô đúng font + đủ viền;
+nhập ngược file mẫu đơn hàng vẫn đọc được. Chưa tải được "Tổng hợp đặt NCC" (bản copy không có đơn trong kỳ).
+
+### Phiếu nhập kho: gõ giá xuất trên phiếu (gợi ý từ hàng hoá), giá nhập tự tính (giá NCC → không có thì bằng giá xuất) — lên `staging` + `main` (17/12), CÓ MIGRATION, ĐÃ OTA Android/iOS (17/12)
+Web + app + Excel (cột 4 đổi "Giá vốn" → "Giá xuất", file mẫu cũ bị từ chối). Phiếu cũ chốt giá xuất theo giá hàng hoá lúc migrate.
 Đã kiểm: migrate DB trắng + drift rỗng; 24 ca API trên `kho_dev_copy` (cả order bánh / nội bộ); bấm thử headless web tạo, sửa, mẫu, nhập, xuất; người dùng đã thử web. App: typecheck + bundle, CHƯA thử trên máy.
 
 ### Order bánh: tiệm bánh xác nhận SL từng bánh (điền sẵn số đặt, 0 = không làm), thay nút xác nhận cả đơn — lên `staging` + `main` (16/12), OTA Android/iOS ngay sau đó

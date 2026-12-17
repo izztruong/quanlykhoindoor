@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { SalesOrderStatus } from "../../generated/prisma/client";
 import { requirePermission } from "../../middleware/auth";
 import { HttpError } from "../../utils/httpError";
+import { parseIdList } from "../../utils/idList";
 import { canSeeImportPrices } from "../../utils/importPrice";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import { getPurchaseSummary } from "./purchaseSummary.service";
@@ -15,7 +16,8 @@ const SALES_ORDER_STATUSES: SalesOrderStatus[] = ["DRAFT", "CANCELLED"];
 purchaseSummaryRouter.get("/", requirePermission("PURCHASE_SUMMARY"), async (req, res) => {
   const { from, to } = parseDateRange(req);
   const { skip, take, page, pageSize } = parsePagination(req, 20);
-  const createdById = (req.query.createdById as string) || undefined;
+  // Nhiều quán nối bằng dấu phẩy (`a,b`).
+  const createdById = parseIdList(req.query.createdById);
 
   const requested = String(req.query.status ?? "DRAFT")
     .split(",")

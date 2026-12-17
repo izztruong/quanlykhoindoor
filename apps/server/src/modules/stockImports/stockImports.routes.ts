@@ -8,6 +8,7 @@ import { findCostChecksUsingPeriodRecords, type AffectedCostCheck } from "../../
 import { deleteImages, isStorageConfigured, putImage, signedImageUrl } from "../../utils/objectStorage";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import { HttpError } from "../../utils/httpError";
+import { idFilter, parseIdList } from "../../utils/idList";
 import { withCatalogVat } from "../../utils/vat";
 import { canSeeImportPrices, hideImportPrices, resolveImportPrices } from "../../utils/importPrice";
 import {
@@ -49,6 +50,14 @@ function toApiRowFor<T extends { _count: { images: number }; items: { costPrice:
 }
 
 /**
+ * Giá nhập gõ tay chỉ nhận ở `PUT /:id` từ người có quyền xem giá nhập. Mọi đường còn lại gọi hàm này để bỏ
+ * trường đó — không thì người không thấy giá nhập lại GHI được giá nhập, hoặc form tạo/Excel lách luật tự tính.
+ */
+function dropImportPrice<T extends { importPrice?: number }>(items: T[]): Omit<T, "importPrice">[] {
+  return items.map(({ importPrice: _ignored, ...rest }) => rest);
+}
+
+/**
  * NGOẠI LỆ CÓ CHỦ Ý so với `ownerWhere`/`assertOwner` (middleware/auth.ts): phiếu nhập lọc theo
  * CHỦ KHO (`warehouse.shopUserId`), KHÔNG theo `createdById`.
  *
@@ -56,8 +65,8 @@ function toApiRowFor<T extends { _count: { images: number }; items: { costPrice:
  * phiếu của chính kho mình — đúng cái vết đang có ở `otherExpenses` (kế toán ghi hộ thì quán mất
  * dòng đó). Chủ kho mới là thứ trả lời đúng câu "phiếu này của quán nào".
  */
-function warehouseScope(user: AuthUser | undefined, requestedWarehouseId?: string) {
-  if (user?.scope === "ALL") return requestedWarehouseId ? { id: requestedWarehouseId } : undefined;
+function warehouseScope(user: AuthUser | undefined, requestedWarehouseIds?: string[]) {
+  if (user?.scope === "ALL") return requestedWarehouseIds ? { id: idFilter(requestedWarehouseIds) } : undefined;
   return { shopUserId: user?.id ?? "__none__" };
 }
 
@@ -132,7 +141,8 @@ stockImportsRouter.get("/", requirePermission("STOCK_IMPORTS"), async (req, res)
   const { skip, take, page, pageSize } = parsePagination(req, 20);
 
   const where = {
-    warehouse: warehouseScope(req.user, warehouseId || undefined),
+    // Ô "Kho" chọn được nhiều kho: `?warehouseId=a,b`.
+    warehouse: warehouseScope(req.user, parseIdList(warehouseId)),
     // NCC là danh mục chung nên lọc thẳng; phạm vi vẫn do `warehouseScope` khoá theo chủ kho.
     supplierId: supplierId || undefined,
     type: (type || undefined) as any,
@@ -184,7 +194,7 @@ stockImportsRouter.post("/", requirePermission("STOCK_IMPORTS"), async (req, res
   // Giá xuất gõ trên phiếu (trống → giá hàng hoá); giá nhập tự tính từ giá NCC, không có thì bằng giá xuất.
   const priced = await resolveImportPrices(
     prisma,
-    data.items.map((it) => ({ ...it, supplierId: data.supplierId })),
+    dropImportPrice(data.items).map((it) => ({ ...it, supplierId: data.supplierId })),
   );
   const lines = await withCatalogVat(prisma, priced);
   const item = await prisma.stockImport.create({
@@ -331,7 +341,7 @@ stockImportsRouter.post("/bulk-import", requirePermission("STOCK_IMPORTS"), asyn
       const priced = await resolveImportPrices(
         tx,
         items.flatMap((it, index) =>
-          it.items.map((line) => ({
+          dropImportPrice(it.items).map((line) => ({
             ...line,
             supplierId: it.supplierId,
             stockImportId: idByCode.get(codes[index]!)!,
@@ -393,10 +403,12 @@ stockImportsRouter.put("/:id", requirePermission("STOCK_IMPORTS"), async (req, r
     throw new HttpError(400, "Không đổi được kho của phiếu đã lưu — hãy xoá phiếu và tạo lại");
   }
 
-  // Dòng không đổi hàng/giá xuất giữ giá nhập đã lưu; đổi NCC thì tính lại cả phiếu (xem `resolveImportPrices`).
+  // Người có quyền xem giá nhập gõ được giá nhập (`importPrice`) — số đó thắng mọi luật dưới. Còn lại: dòng không
+  // đổi hàng/giá xuất giữ giá nhập đã lưu; đổi NCC thì tính lại cả phiếu (xem `resolveImportPrices`).
+  const items = canSeeImportPrices(req.user) ? data.items : dropImportPrice(data.items);
   const priced = await resolveImportPrices(
     prisma,
-    data.items.map((it) => ({ ...it, supplierId: data.supplierId })),
+    items.map((it) => ({ ...it, supplierId: data.supplierId })),
     data.supplierId === existing.supplierId ? existing.items : [],
   );
   // PUT xoá rồi tạo lại dòng, nên dòng không gửi `vatPercent` sẽ về VAT danh mục — form sửa phải gửi lại số cũ.

@@ -5,6 +5,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { assertOwner, ownerWhere, requireAnyPermission, requirePermission } from "../../middleware/auth";
 import { generateCode } from "../../utils/codeGenerator";
 import { HttpError } from "../../utils/httpError";
+import { idFilter, parseIdList } from "../../utils/idList";
 import { deleteImages, isStorageConfigured, putImage, signedImageUrl } from "../../utils/objectStorage";
 import { parseDateRange, parsePagination } from "../../utils/pagination";
 import { expenseProposalNotifications } from "../notifications/notifications.service";
@@ -45,8 +46,8 @@ expenseProposalsRouter.get("/", requirePermission("EXPENSE_PROPOSALS"), async (r
     status: STATUSES.find((s) => s === status),
     // Phạm vi SELF chỉ thấy phiếu của mình; ALL thấy hết, lọc theo quán qua ?createdById=.
     createdById: ownerWhere(req.user, createdById),
-    // Lọc theo quán chi. Chỉ THU HẸP thêm: phạm vi SELF vẫn bị ép theo người lập ở dòng trên.
-    shopId: shopId || undefined,
+    // Lọc theo quán chi (chọn được nhiều, `?shopId=a,b`). Chỉ THU HẸP thêm: phạm vi SELF vẫn bị ép theo người lập ở dòng trên.
+    shopId: idFilter(parseIdList(shopId)),
   };
 
   const [items, total, spentSum, plannedSum] = await Promise.all([

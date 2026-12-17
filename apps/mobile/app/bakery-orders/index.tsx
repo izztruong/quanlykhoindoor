@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataList } from "@/components/ui/DataList";
 import { ListRowCard } from "@/components/ui/ListRowCard";
-import { Select } from "@/components/ui/Select";
+import { MultiSelect, selectedIdsLabel } from "@/components/ui/MultiSelect";
 import { useFilterSheet } from "@/hooks/useFilterSheet";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useUserOptions } from "@/hooks/useUsers";
@@ -72,7 +72,7 @@ export default function BakeryOrdersScreen() {
   // Quá 2 trạng thái thì ghi số lượng cho dòng tóm tắt khỏi dài.
   if (applied.statuses.length > 2) summary.push(`${applied.statuses.length} trạng thái`);
   else summary.push(...applied.statuses.map((s) => BAKERY_ORDER_STATUS_LABEL[s]));
-  const shopName = shops.find((s) => s.id === applied.shopUserId)?.name;
+  const shopName = selectedIdsLabel(shops, applied.shopUserId);
   if (shopName) summary.push(shopName);
   if (summary.length === 0) summary.push("Tất cả đơn");
 
@@ -166,7 +166,7 @@ export default function BakeryOrdersScreen() {
           <Text style={styles.hint}>Không chọn trạng thái nào = tất cả.</Text>
         </View>
         {scopeAll ? (
-          <Select
+          <MultiSelect
             label="Quán"
             value={draft.shopUserId}
             onChange={(shopUserId) => filter.patchDraft({ shopUserId })}

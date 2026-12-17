@@ -9,7 +9,7 @@ import { useProducts } from "@/hooks/useCatalog";
 import { useReorderThresholds, useSaveReorderThresholds } from "@/hooks/useReorderThresholds";
 import { useUserOptions } from "@/hooks/useUsers";
 import { ApiError } from "@/lib/api-client";
-import { type ExcelColumn, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, type ExcelColumn, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
 import type { Product } from "@/types";
 import ExcelJS from "exceljs";
 import { ChevronDown, Download } from "lucide-react";
@@ -114,16 +114,7 @@ export default function ReorderThresholdsPage() {
     sheet.columns = ["Mã hàng hoá*", "Tối thiểu", "Tối đa"].map((header) => ({ header, width: 22 }));
     sheet.getRow(1).font = { bold: true };
     sheet.addRow(sanitizeExcelRow([products[0]?.code ?? "SP001", 0, 0]));
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "mau-dinh-luong.xlsx";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    await downloadWorkbook(workbook, "mau-dinh-luong.xlsx");
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {

@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ApiError, api } from "@/lib/api-client";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import type { Supplier } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
 import ExcelJS from "exceljs";
@@ -24,20 +24,6 @@ interface ImportResult {
 }
 
 const TEMPLATE_HEADER = ["Mã NCC*", "Tên nhà cung cấp*", "Điện thoại", "Địa chỉ"];
-
-function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string) {
-  return workbook.xlsx.writeBuffer().then((buffer) => {
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  });
-}
 
 interface SupplierExcelImportProps {
   items: Supplier[];

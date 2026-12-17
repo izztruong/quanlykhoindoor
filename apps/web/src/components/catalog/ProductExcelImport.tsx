@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useProductGroups, useProducts, useUnits } from "@/hooks/useCatalog";
 import { ApiError, api } from "@/lib/api-client";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import { parseNumber } from "@/lib/excelParse";
 import { PRODUCT_TYPE_OPTIONS, labels } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
@@ -57,20 +57,6 @@ interface ImportResult {
   created: number;
   updated: number;
   errors: string[];
-}
-
-function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string) {
-  return workbook.xlsx.writeBuffer().then((buffer) => {
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  });
 }
 
 interface ProductExcelImportProps {

@@ -9,7 +9,7 @@ import {
   type ShiftExpenseListResult,
 } from "@/hooks/useShiftExpenses";
 import { ApiError, api } from "@/lib/api-client";
-import { exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, exportRowsToExcel, sanitizeExcelRow } from "@/lib/excelExport";
 import { formatDateOnly, formatDateTime, labels } from "@/lib/format";
 import { COL, TEMPLATE_HEADER, headerMatchesTemplate, parseExpenseType, parseNumber, parseSpentAt } from "@/lib/shiftExpenseExcel";
 import type { ShiftExpense } from "@/types";
@@ -55,16 +55,7 @@ export function ShiftExpenseExcelActions({ filter, scopeAll }: ShiftExpenseExcel
     sheet.getRow(1).font = { bold: true };
     sheet.addRow(sanitizeExcelRow(["01/09/2026", "NVL", "Đá", "túi", 10, 8000, ""]));
 
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "mau-chi-chot-ca.xlsx";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    await downloadWorkbook(workbook, "mau-chi-chot-ca.xlsx");
   }
 
   async function handleExport() {

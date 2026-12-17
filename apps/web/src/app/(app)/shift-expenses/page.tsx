@@ -22,6 +22,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { parsePage, parsePageSize, useListUrlState } from "@/hooks/useListUrlState";
 import { useMemo, useState } from "react";
+import { joinIds, MultiSelect, splitIds } from "@/components/ui/MultiSelect";
 
 export default function ShiftExpensesPage() {
   const { data: currentUser } = useCurrentUser();
@@ -250,14 +251,12 @@ export default function ShiftExpensesPage() {
           {scopeAll && (
             <div className="w-48">
               <label className="mb-1 block text-xs font-medium text-slate-500">Quán</label>
-              <Select value={filter.createdById} onChange={(e) => setFilter((f) => ({ ...f, createdById: e.target.value }))}>
-                <option value="">Tất cả tài khoản</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </Select>
+              <MultiSelect
+                options={users.map((u) => ({ value: u.id, label: u.name }))}
+                value={splitIds(filter.createdById)}
+                onChange={(ids) => setFilter((f) => ({ ...f, createdById: joinIds(ids) }))}
+                allLabel="Tất cả quán"
+              />
             </div>
           )}
           <Button

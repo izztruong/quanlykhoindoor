@@ -9,7 +9,7 @@ import { useFinishedGoodItems, useProducts } from "@/hooks/useCatalog";
 import { useCreateStockCheck, useUpdateStockCheck } from "@/hooks/useStockChecks";
 import { ApiError } from "@/lib/api-client";
 import { nowForDatetimeLocal, toDatetimeLocal } from "@/lib/dateRange";
-import { sanitizeExcelRow } from "@/lib/excelExport";
+import { downloadWorkbook, sanitizeExcelRow } from "@/lib/excelExport";
 import { parseNumber } from "@/lib/excelParse";
 import type { FinishedGoodItem, Product, ProductType, StockCheck, StockCheckType } from "@/types";
 import ExcelJS from "exceljs";
@@ -439,19 +439,6 @@ export function StockCheckFormClient({ existing }: StockCheckFormClientProps) {
       onSuccess: (created) => router.push(`/stock-checks/${created.id}`),
       onError: (err) => setError(err instanceof ApiError ? err.message : "Lưu phiếu kiểm thất bại"),
     });
-  }
-
-  async function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string) {
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
   }
 
   async function downloadTemplate() {

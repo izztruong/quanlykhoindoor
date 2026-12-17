@@ -1,5 +1,6 @@
 import { prisma } from "../../config/db";
 import type { SalesOrderStatus } from "../../generated/prisma/client";
+import { idFilter } from "../../utils/idList";
 
 /**
  * Tổng hợp đặt NCC — gộp SL ĐẶT trên các đơn hàng theo hàng hoá rồi quy ra số cần mua theo bảng
@@ -11,8 +12,8 @@ import type { SalesOrderStatus } from "../../generated/prisma/client";
 export interface PurchaseSummaryFilter {
   from?: Date;
   to?: Date;
-  /** Quán đã đặt đơn — SalesOrder.createdById. Bỏ trống là gộp mọi quán. */
-  createdById?: string;
+  /** Các quán đã đặt đơn — SalesOrder.createdById. Bỏ trống là gộp mọi quán. */
+  createdById?: string[];
   statuses: SalesOrderStatus[];
   skip: number;
   take: number;
@@ -24,7 +25,7 @@ export async function getPurchaseSummary(filter: PurchaseSummaryFilter) {
     where: {
       salesOrder: {
         status: { in: filter.statuses },
-        createdById: filter.createdById || undefined,
+        createdById: idFilter(filter.createdById),
         orderDate: filter.from || filter.to ? { gte: filter.from, lte: filter.to } : undefined,
       },
     },

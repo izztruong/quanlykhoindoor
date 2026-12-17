@@ -251,6 +251,9 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   phiếu, NCC chưa khai giá thì **bằng giá xuất**; server bỏ qua mọi `costPrice` client gửi. PUT tạo lại dòng nên dòng còn
   nguyên hàng + giá xuất + NCC phải **giữ giá nhập cũ**, không thì sửa ghi chú phiếu cũ là tiền vốn nhảy theo giá NCC mới.
   Phiếu tự sinh (`bakeryOrders`, `internalOrders`) lấy giá nhập từ đơn, giá xuất qua `withCatalogExportPrice`.
+  **Ngoại lệ duy nhất: `PUT /:id` nhận `importPrice`** (giá nhập gõ tay, form SỬA web) từ người có `SUPPLIER_PRICES.VIEW` — số
+  đó thắng cả giá giữ lại lẫn giá NCC; POST, bulk-import và người không có quyền bị route bỏ trường (`dropImportPrice`).
+  Tên trường **cố ý không phải `costPrice`**: app cũ còn gửi `costPrice`, có bản điền sẵn bằng giá danh mục = giá XUẤT.
 - **`StockImportItem.vatPercent` CHỐT vào dòng** (chỉ để hiển thị giá/thành tiền có VAT; Check Cost không đọc).
   Mọi đường ghi dòng phiếu nhập — POST/PUT/bulk-import ở `stockImports` **và** phiếu tự sinh ở `bakeryOrders` —
   phải đi qua `withCatalogVat` (`utils/vat.ts`): thiếu trường thì lấy VAT danh mục, `null` = cố ý không VAT.
@@ -364,6 +367,9 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
 - **App mobile mang phiên bằng `Authorization: Bearer`** (không đọc được cookie httpOnly). `requireAuth` nhận cả hai, cookie được ưu tiên; login trả thêm `token` trong body.
 - **Không cấp được quyền mình không có**: sửa vai trò chỉ được thêm/bớt mã chính mình nắm (`sanitizePermissions`), gán vai trò chỉ được vai trò hẹp hơn mình. Không sửa được vai trò đang giữ.
 - **Phạm vi dữ liệu theo quán ép ở server**: mã `DATA.SCOPE_ALL` quyết định thấy mọi quán hay chỉ bản ghi mình tạo — dùng `ownerWhere` (danh sách) + `assertOwner` (chi tiết/sửa/xoá, ngoài phạm vi trả **404**). Mã phạm vi **không** dùng trong `requirePermission`. Ẩn ô lọc trên giao diện chỉ là hiển thị, **không phải lớp bảo vệ**.
+- **Ô lọc chọn nhiều quán/kho gửi một tham số nối dấu phẩy** (`?shopId=a,b`): server đọc bằng `utils/idList.ts`
+  (`parseIdList` + `idFilter`), cột neo phạm vi thì `ownerWhereIn` (bản nhiều id của `ownerWhere`). Một id vẫn hợp lệ nên
+  app cũ không hỏng. UI: `components/ui/MultiSelect.tsx` ở cả web lẫn mobile; trang giữ chuỗi `"a,b"` y như trước.
 - **Ba chỗ neo phạm vi KHÔNG theo `createdById`** — vì admin/kế toán lập hộ quán là chuyện thường, neo
   theo người tạo thì quán không thấy phiếu của chính mình: phiếu nhập kho theo **chủ kho** (xem dưới),
   Check Cost theo `CostCheck.userId` (quán được check), phiếu điều chuyển theo `fromUserId` **hoặc**
@@ -455,6 +461,8 @@ cứ tạo dòng mới. Ba đường ghi đã đổi sang `findFirst` + `create`
 ### Excel
 
 - Mọi ô xuất ra đều qua `sanitizeExcelRow` (`lib/excelExport.ts`) — chống chèn công thức.
+- **Mọi file tải về đi qua `downloadWorkbook`** (`lib/excelExport.ts`): nó kẻ viền mọi ô trong bảng và đặt chữ Times New
+  Roman ngay trước khi ghi. Tự gọi `writeBuffer` ở chỗ khác là file đó thiếu viền và sai font so với phần còn lại.
 - Chỉ số cột gom vào **một hằng số dùng chung** cho mẫu trắng, xuất và nhập.
 - Phần nhập **kiểm tra hàng tiêu đề trước khi đọc**. Đổi bố cục cột mà không kiểm sẽ đọc nhầm cột giá thành cột số lượng — phiếu trông vẫn bình thường nhưng số liệu đã hỏng.
 - **Một quy ước số duy nhất: `lib/excelParse.ts` → `parseNumber`.** Ô số thật trả nguyên giá trị (đa số

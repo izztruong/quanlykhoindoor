@@ -17,13 +17,62 @@ export function sanitizeExcelRow(values: (string | number | null | undefined)[])
   return values.map(sanitizeExcelCell);
 }
 
-export async function exportRowsToExcel<T>(sheetName: string, columns: ExcelColumn<T>[], rows: T[], filename: string) {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(sheetName);
-  sheet.columns = columns.map((c) => ({ header: c.header, width: c.width ?? 20 }));
-  sheet.getRow(1).font = { bold: true };
-  rows.forEach((row, index) => sheet.addRow(sanitizeExcelRow(columns.map((c) => c.value(row, index)))));
+const FONT_NAME = "Times New Roman";
+const FONT_SIZE = 11;
+const THIN = { style: "thin" as const };
+const CELL_BORDER = { top: THIN, bottom: THIN, left: THIN, right: THIN };
 
+/**
+ * Định dạng chung của MỌI file Excel xuất ra: chữ Times New Roman, ô nào trong bảng cũng có viền.
+ *
+ * Một sheet có thể chứa nhiều bảng cách nhau bằng dòng trống (sheet "Doanh thu & Chi phí" của Check Cost), nên
+ * viền kẻ theo từng KHỐI dòng liền nhau, rộng bằng cột xa nhất có dữ liệu của khối đó. Ô trống bên trong bảng
+ * vẫn phải có viền — chỉ duyệt ô có giá trị là bảng bị thủng lỗ. Dòng trống ngăn giữa hai bảng để nguyên.
+ */
+export function formatWorkbook(workbook: ExcelJS.Workbook): void {
+  for (const sheet of workbook.worksheets) {
+    // Font ở mức cột: ô người dùng tự gõ thêm vào file mẫu cũng ra Times New Roman.
+    for (let col = 1; col <= sheet.columnCount; col++) {
+      const column = sheet.getColumn(col);
+      column.style = { ...column.style, font: { size: FONT_SIZE, ...column.style?.font, name: FONT_NAME } };
+    }
+
+    let block: ExcelJS.Row[] = [];
+    let blockWidth = 0;
+    const flush = () => {
+      for (const row of block) {
+        for (let col = 1; col <= blockWidth; col++) {
+          const cell = row.getCell(col);
+          cell.font = { size: FONT_SIZE, ...cell.font, name: FONT_NAME };
+          cell.border = CELL_BORDER;
+        }
+      }
+      block = [];
+      blockWidth = 0;
+    };
+    for (let r = 1; r <= sheet.rowCount; r++) {
+      const row = sheet.getRow(r);
+      let width = 0;
+      row.eachCell((cell, col) => {
+        if (cell.value !== null && cell.value !== "") width = Math.max(width, col);
+      });
+      if (width === 0) {
+        flush();
+        continue;
+      }
+      block.push(row);
+      blockWidth = Math.max(blockWidth, width);
+    }
+    flush();
+  }
+}
+
+/**
+ * Đường DUY NHẤT để tải một workbook về máy. Đừng tự gọi `writeBuffer` ở chỗ khác — file đó sẽ thiếu viền và
+ * sai font so với các file còn lại.
+ */
+export async function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string): Promise<void> {
+  formatWorkbook(workbook);
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
@@ -34,6 +83,16 @@ export async function exportRowsToExcel<T>(sheetName: string, columns: ExcelColu
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function exportRowsToExcel<T>(sheetName: string, columns: ExcelColumn<T>[], rows: T[], filename: string) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(sheetName);
+  sheet.columns = columns.map((c) => ({ header: c.header, width: c.width ?? 20 }));
+  sheet.getRow(1).font = { bold: true };
+  rows.forEach((row, index) => sheet.addRow(sanitizeExcelRow(columns.map((c) => c.value(row, index)))));
+
+  await downloadWorkbook(workbook, filename);
 }
 
 export interface SheetSpec {
@@ -80,12 +139,5 @@ export async function writeWorkbook(sheets: SheetSpec[], filename: string): Prom
     if (spec.boldLastRow && spec.rows.length > 0) sheet.lastRow!.font = { bold: true };
   }
 
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  await downloadWorkbook(workbook, filename);
 }
