@@ -2,6 +2,7 @@ import type { McpTool } from "../shared";
 import { getCostCheck, listCostChecks } from "./costChecks";
 import { expenseProposalSpentItems } from "./expenseProposalSpentItems";
 import { listMaterialTransfers } from "./listMaterialTransfers";
+import { listProducts } from "./listProducts";
 import { listSalesOrders } from "./listSalesOrders";
 import { listShops } from "./listShops";
 import { orderLines } from "./orderLines";
@@ -20,6 +21,7 @@ import { weeklyStockCheckLateness } from "./weeklyStockCheckLateness";
  */
 export const MCP_TOOLS: McpTool[] = [
   listShops,
+  listProducts,
   orderLines,
   shiftExpenses,
   expenseProposalSpentItems,

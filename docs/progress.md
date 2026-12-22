@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-17
+Cập nhật: 2026-12-22
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### MCP: tool `list_products` — cả bảng hàng hoá (lọc quán / loại / đang dùng / tìm mã-tên, chia trang 500 dòng) — lên `staging` + `main` (22/12)
+Đã kiểm: typecheck; gọi `/mcp` trên `kho_dev_copy` (173 hàng, mọi bộ lọc khớp SQL, lọc quán qua 2 dòng gán tạm). Đã dọn.
+Chưa thử trang > 500 dòng trên dữ liệu thật. Sau deploy phải tick `list_products` cho token đang dùng ở trang Token MCP.
 
 ### Phiếu nhập kho: người có quyền "Giá theo NCC" sửa được GIÁ NHẬP ở form sửa (web) — lên `staging` + `main` (17/12), chỉ web + server
 Form tạo, Excel, app giữ nguyên (giá nhập tự tính). Đã kiểm: typecheck server + web; curl trên `kho_db` (POST kèm giá bị bỏ, PUT lưu đúng giá,

@@ -341,7 +341,7 @@ Những điều dưới đây đều có lý do cụ thể — đổi mà không
   phạm vi thì `assertOwner` trả 404 và thông báo bấm vào không mở được đơn.
 - **Tool MCP (`modules/mcp/tools/`) đọc thẳng bảng của nhiều module** — `SalesOrder`,
   `StockImportItem`, `ShiftExpense`, `ExpenseProposalSpentItem`, `OtherExpense`, `MaterialTransferItem` (+ `FinishedItem`), `StockCheck` (+ `Item`/`FinishedItem`),
-  `CostCheck.reportSnapshot`. Đổi schema mấy bảng đó thì phải sửa tool tương ứng; claude.ai không báo
+  `CostCheck.reportSnapshot`, `Product` (+ `ProductShop`, tool `list_products` — chia trang bằng `offset`/`nextOffset` chứ không cắt ở `MAX_ROWS`). Đổi schema mấy bảng đó thì phải sửa tool tương ứng; claude.ai không báo
   lỗi gì, chỉ nhận số sai. **Không đổi tên tool đã phát hành** (token lưu theo tên): `order_lines` giờ
   đọc phiếu nhập kho chứ không còn đọc đơn hàng, chỉ phần mô tả đổi. Thành tiền phiếu kiểm
   không lưu: `tools/stockChecks.ts` tính lại y như `lineAmount` của `StockCheckDetailClient` — đổi một bên phải đổi bên kia.
