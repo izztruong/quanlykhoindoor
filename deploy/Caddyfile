@@ -1,0 +1,22 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS.
+{$WEB_DOMAIN} {
+	encode zstd gzip
+	# Vào thẳng API, không vòng qua rewrite của Next: server chỉ tin đúng MỘT tầng proxy, thêm một
+	# tầng là rate limit đăng nhập gộp mọi quán làm một IP.
+	handle /api/* {
+		reverse_proxy server:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
+}
+
+# App mobile và connector MCP gọi vào đây.
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy server:4000
+}

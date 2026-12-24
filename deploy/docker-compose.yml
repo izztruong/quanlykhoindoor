@@ -1,0 +1,55 @@
+# Chạy web + API trên VPS; database vẫn ở Neon. Hướng dẫn: deploy/README.md
+name: quanlykho
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  server:
+    build: ../apps/server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      WEB_ORIGIN: https://${WEB_DOMAIN:?chưa khai WEB_DOMAIN}
+      # env.ts đọc đúng tên biến này để hiện URL connector ở trang Token MCP.
+      RENDER_EXTERNAL_URL: https://${API_DOMAIN:?chưa khai API_DOMAIN}
+    # KHÔNG thêm `ports`: app tin X-Forwarded-For của một tầng proxy, và cổng Docker mở ra thì ufw
+    # không chặn được.
+    expose: ["4000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    logging: *logging
+
+  web:
+    build:
+      context: ../apps/web
+      args:
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    expose: ["3000"]
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [server, web]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # chứng chỉ HTTPS; xoá volume này là phải xin lại
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:

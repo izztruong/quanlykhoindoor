@@ -8,3 +8,7 @@ dist/
 apps/server/src/generated/
 *.log
 .claude/settings.local.json
+
+# Giá trị thật để chép lên VPS
+deploy/.env.*
+!deploy/.env.example

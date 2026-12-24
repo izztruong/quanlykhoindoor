@@ -7,6 +7,8 @@ import type { NextConfig } from "next";
 const API_ORIGIN = process.env.API_ORIGIN ?? "https://quanlykhoindoor1.onrender.com";
 
 const nextConfig: NextConfig = {
+  // Chỉ bật khi build Docker cho VPS (apps/web/Dockerfile); Vercel build như cũ.
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   async rewrites() {
     return [
       {

@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-22
+Cập nhật: 2026-12-24
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -46,6 +46,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Bộ file triển khai VPS (`deploy/`, Dockerfile server + web), database vẫn ở Neon — lên `staging` (24/12), CHƯA chạy app trên VPS
+Đã dựng thử cả cụm trên Docker local với DB trắng: migrate, HTTPS, web, `/api`, `/mcp`, cổng 3000/4000 không lộ. VPS thật đã cài xong bằng
+`setup-vps.sh`, còn chờ tên miền `indoor.pro.vn` được kích hoạt. Các bước ở `deploy/README.md`; app mobile vẫn trỏ Render.
 
 ### MCP: tool `list_products` — cả bảng hàng hoá (lọc quán / loại / đang dùng / tìm mã-tên, chia trang 500 dòng) — lên `staging` + `main` (22/12)
 Đã kiểm: typecheck; gọi `/mcp` trên `kho_dev_copy` (173 hàng, mọi bộ lọc khớp SQL, lọc quán qua 2 dòng gán tạm). Đã dọn.
