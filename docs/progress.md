@@ -46,6 +46,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 
 ## Đang dở
 
+### Web: nâng Next.js 16.2.9 → 16.5.3 vá lỗ hổng chạy mã từ xa (25/12) — lên `staging` + `main` + VPS
+Đã kiểm: typecheck, lint, build Docker, mở đủ 36 trang bằng Chrome trên dữ liệu dev (không lỗi JS/API). Không có migration.
+
 ### Đồ thành phẩm: thêm ô lọc theo NHÓM; ô lọc quán đổi từ theo công thức sang theo MENU quán — lên `staging` (25/12), chỉ web + server
 Món chưa gán quán nào vẫn hiện ở mọi quán. Đã kiểm: typecheck; gọi API trên `kho_dev_copy`, số khớp SQL. CHƯA bấm thử trên trình duyệt, chưa lên `main`. App chưa có ô lọc này.
 
