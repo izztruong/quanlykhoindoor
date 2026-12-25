@@ -12,7 +12,7 @@ Phần mềm quản lý kho cho chuỗi quán cà phê. Giao diện và mọi th
 | Mobile | Expo SDK 57 · expo-router · React Native 0.86 · TanStack Query · expo-notifications (thông báo đẩy) — không làm Excel |
 | API | Express 5 · TypeScript chạy trực tiếp qua `tsx` (không build) · Zod · JWT + bcrypt |
 | DB | PostgreSQL 16 · Prisma 7 với adapter `@prisma/adapter-pg` |
-| Hạ tầng | Vercel (web) + Render (API) + Neon (DB); Docker Compose cho local |
+| Hạ tầng | Production: VPS (web + API + PostgreSQL + Caddy, `deploy/`) · staging: Render + Neon · Docker Compose cho local |
 
 Monorepo nhưng **không dùng npm workspaces** — mỗi app tự `npm install` trong thư mục của nó.
 
@@ -474,13 +474,17 @@ cứ tạo dòng mới. Ba đường ghi đã đổi sang `findFirst` + `create`
 
 ## Deploy
 
-Hai service Render: **`quanlykhoindoortest`** ← nhánh `staging`, **`quanlykhoindoor1`** ← `main`. Luồng làm việc: làm trên `dev` → merge fast-forward lên `staging` → rồi lên `main`.
+**Production chạy trên VPS từ 25/12/2026**: https://indoor.pro.vn (API `https://api.indoor.pro.vn`), code ở `~/quanlykho`, PostgreSQL
+trên chính VPS, backup 3h sáng lên R2. Cách làm ở `deploy/README.md`. **Push `main` KHÔNG tự deploy** — phải chạy `deploy/deploy.sh` trên VPS.
+Service Render `quanlykhoindoor1` đã tắt, dữ liệu Neon production dừng ở 25/12/2026: **đừng bật lại**, bật là dữ liệu bị tách hai nơi.
+
+Staging: Render **`quanlykhoindoortest`** ← nhánh `staging`. Luồng làm việc: làm trên `dev` → merge fast-forward lên `staging` → rồi lên `main`.
 
 | Nhánh | Deploy | Profile EAS = channel OTA | App mobile gọi tới |
 |---|---|---|---|
 | `dev` | không (không service nào theo) | `development` — JS tải từ Metro | server local (IP LAN) |
 | `staging` | Render `quanlykhoindoortest` | `preview` — APK | `quanlykhoindoortest.onrender.com` |
-| `main` | Render `quanlykhoindoor1` | `production` — AAB lên CH Play | `quanlykhoindoor1.onrender.com` |
+| `main` | VPS, chạy tay `deploy.sh` | `production` — AAB lên CH Play | `api.indoor.pro.vn` |
 
 - **App gọi database nào là do profile EAS, không phải nhánh** — URL đã ghi cứng trong `apps/mobile/eas.json`,
   đừng sửa tay trước mỗi lần build. Build bằng `npm run build:preview` / `npm run build:production` trong
@@ -520,11 +524,14 @@ Vì vậy **soát bundle trước khi tin là xong** — `eas update` để lạ
 
 ```bash
 grep -ao "localhost:4000/api" dist/_expo/static/js/android/*.hbc   # phải KHÔNG thấy
-grep -ao "quanlykhoindoor1.onrender.com/api" dist/_expo/static/js/android/*.hbc   # phải thấy
+grep -ao "api.indoor.pro.vn/api" dist/_expo/static/js/android/*.hbc   # phải thấy
 ```
 
 Soát bằng `npx expo export` cục bộ thì nhớ `--clear`: Metro giữ cache theo nội dung file nên đổi biến
 môi trường mà không xoá cache sẽ ra **bundle cũ**, nhìn tưởng biến không có tác dụng.
+
+**`eas.json` cũng nằm trong fingerprint** (đã đo). Nó CÒN ghi URL Render cũ ở profile `production`: **bắt buộc đổi sang
+`https://api.indoor.pro.vn/api` ngay trước lần build native kế tiếp**, đừng đổi sớm hơn kẻo OTA không tới bản 1.0.5.
 
 **ĐỪNG sửa `apps/mobile/package.json` để thêm mấy cờ đó.** Fingerprint băm **cả file**, không chỉ
 phần `dependencies`: thêm một dòng `scripts` cũng đổi fingerprint (đã đo — `b1d0e9bd…` thành

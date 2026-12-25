@@ -79,11 +79,10 @@ SOURCE_URL='<DATABASE_URL của Neon>' bash import-db.sh kho_production
 Rồi sửa `DATABASE_URL` trong `.env` thành `postgresql://kho:<POSTGRES_PASSWORD>@kho-db:5432/kho_production` và
 `bash deploy.sh`. Với production phải dừng cả service trên Render trước khi chép.
 
-## 7. App mobile (làm sau, khi VPS đã ổn)
+## 7. App mobile
 
-App đang gọi `quanlykhoindoor1.onrender.com`. Để chuyển: đổi `EXPO_PUBLIC_API_URL` ở `eas.json` **và** trên máy chủ
-EAS, thêm tên miền mới vào `src/lib/apiEnvironment.ts` (thiếu là app hiện nhãn `LOCAL`), đối chiếu fingerprint rồi OTA.
-**Giữ Render production** tới khi không còn máy nào gọi vào đó.
+Bản 1.0.5 trở lên đổi địa chỉ API bằng OTA: biến `EXPO_PUBLIC_API_URL` trên máy chủ EAS và `src/lib/apiEnvironment.ts`. Bản cũ hơn
+phải cập nhật từ store. Quy trình và bẫy fingerprint ở `CLAUDE.md`.
 
 ## Backup lên Cloudflare R2
 

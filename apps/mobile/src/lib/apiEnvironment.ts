@@ -10,7 +10,7 @@ export interface ApiEnvironment {
  * rơi về localhost cũng hiện LOCAL. `null` = production, không hiện nhãn cho người dùng thật.
  */
 export function apiEnvironment(apiUrl: string): ApiEnvironment | null {
-  if (apiUrl.includes("quanlykhoindoor1.onrender.com")) return null;
+  if (apiUrl.includes("api.indoor.pro.vn")) return null;
   if (apiUrl.includes("quanlykhoindoortest.onrender.com")) return { label: "STAGING", tone: "blue" };
   const host = apiUrl.replace(/^\w+:\/\//, "").split(/[/:]/)[0];
   return { label: `LOCAL · ${host}`, tone: "yellow" };

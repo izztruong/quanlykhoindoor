@@ -49,9 +49,10 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ### Đồ thành phẩm: thêm ô lọc theo NHÓM; ô lọc quán đổi từ theo công thức sang theo MENU quán — lên `staging` (25/12), chỉ web + server
 Món chưa gán quán nào vẫn hiện ở mọi quán. Đã kiểm: typecheck; gọi API trên `kho_dev_copy`, số khớp SQL. CHƯA bấm thử trên trình duyệt, chưa lên `main`. App chưa có ô lọc này.
 
-### Triển khai VPS (`deploy/`) — https://indoor.pro.vn đang chạy dữ liệu **staging** trên PostgreSQL của VPS (25/12), CHƯA chuyển production
-Caddy dùng chung ở `~/proxy`. Database chép từ Neon staging, khớp 59 bảng; backup 3h sáng + khôi phục thử đã chạy, CHƯA nối R2.
-CHƯA bấm thử trên trình duyệt. Ảnh R2 và push đang tắt trên VPS; web cũ và app mobile vẫn trỏ Render + Neon. Xem `deploy/README.md`.
+### Production chuyển sang VPS (25/12) — https://indoor.pro.vn, PostgreSQL trên VPS; Render production đã tắt
+Database chép từ Neon khớp 59 bảng / 95.879 dòng; backup 3h sáng lên R2, báo hỏng qua healthchecks.io, đã khôi phục thử (bản staging).
+Người dùng đã bấm thử bản staging trên trình duyệt, CHƯA bấm thử bản production. App 1.0.5 sang địa chỉ mới bằng OTA, CHƯA thử trên máy.
+Còn lại: đổi URL trong `eas.json` ở lần build native tới; trang chính sách còn ghi Vercel/Render.
 
 ### MCP: tool `list_products` — cả bảng hàng hoá (lọc quán / loại / đang dùng / tìm mã-tên, chia trang 500 dòng) — lên `staging` + `main` (22/12)
 Đã kiểm: typecheck; gọi `/mcp` trên `kho_dev_copy` (173 hàng, mọi bộ lọc khớp SQL, lọc quán qua 2 dòng gán tạm). Đã dọn.
