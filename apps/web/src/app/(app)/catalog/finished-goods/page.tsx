@@ -70,7 +70,7 @@ export default function FinishedGoodItemsPage() {
   const { data: units = [] } = useUnits();
   const { data: finishedGoodItems = [] } = useFinishedGoodItems();
   // Ô lọc quán chỉ có nghĩa với người xem được mọi quán. Scope "shop" gồm cả Tiệm bánh — đúng, vì tiệm
-  // bánh cũng có công thức riêng.
+  // bánh cũng có menu riêng.
   const { scopeAll } = useCan();
   const { data: shops = [] } = useUserOptions({ enabled: scopeAll });
 
@@ -125,13 +125,14 @@ export default function FinishedGoodItemsPage() {
       ...(scopeAll
         ? [
             {
-              // Lọc theo CÔNG THỨC, không theo menu quán: món có bản riêng của quán + món có bản chung.
-              name: "recipeShopUserId",
-              label: "Quán",
+              // Lọc theo MENU của quán: món đã gán cho quán + món chưa gán quán nào (mọi quán đều thấy).
+              name: "shopUserId",
+              label: "Menu quán",
               options: shops.map((s) => ({ value: s.id, label: s.name })),
             },
           ]
         : []),
+      { name: "category", label: "Nhóm", options: FINISHED_GOOD_CATEGORY_OPTIONS },
       {
         name: "active",
         label: "Trạng thái",

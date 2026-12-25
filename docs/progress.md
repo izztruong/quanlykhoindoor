@@ -1,6 +1,6 @@
 # Tiến độ dự án
 
-Cập nhật: 2026-12-24
+Cập nhật: 2026-12-25
 
 Ghi **đúng những gì git không tự trả lời được**. Lý do thiết kế đã nằm trong commit message, đừng
 chép lại vào đây. Mỗi mục "Đang dở" tối đa 3–4 dòng, và dòng quan trọng nhất luôn là: *đã kiểm thử
@@ -15,8 +15,7 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 Đang chạy trên `main`, đã bấm thử và đã tick quyền trên production. Chi tiết chức năng xem
 `nav-config.ts` và `apps/server/src/modules/`.
 
-- **Danh mục** — hàng hoá (có cờ `active`), nhóm, đơn vị, kho (gắn quán sở hữu), NCC, đồ thành phẩm (lọc
-  theo quán theo công thức riêng/chung, cột "Công thức áp cho"; bảng công thức có cột Mã NVL)
+- **Danh mục** — hàng hoá (có cờ `active`), nhóm, đơn vị, kho (gắn quán sở hữu), NCC, đồ thành phẩm (cột "Công thức áp cho"; bảng công thức có cột Mã NVL)
 - **Kho** — phiếu nhập kho (ô chọn hàng hiện kèm mã, sửa/xoá, nhập Excel nhiều phiếu với **mã phiếu tự đặt**, đính ảnh chứng
   từ hàng loạt theo tên file), điều chuyển (nhập Excel), Check Cost; giá theo từng NCC
 - **Order** — danh sách, tạo đơn, Order nhanh, Tổng hợp đặt NCC. Đơn chỉ là **đề xuất**: Đã đặt → Huỷ,
@@ -46,6 +45,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ---
 
 ## Đang dở
+
+### Đồ thành phẩm: thêm ô lọc theo NHÓM; ô lọc quán đổi từ theo công thức sang theo MENU quán — lên `staging` (25/12), chỉ web + server
+Món chưa gán quán nào vẫn hiện ở mọi quán. Đã kiểm: typecheck; gọi API trên `kho_dev_copy`, số khớp SQL. CHƯA bấm thử trên trình duyệt, chưa lên `main`. App chưa có ô lọc này.
 
 ### Bộ file triển khai VPS (`deploy/`, Dockerfile server + web), database vẫn ở Neon — lên `staging` (24/12), CHƯA chạy app trên VPS
 Đã dựng thử cả cụm trên Docker local với DB trắng: migrate, HTTPS, web, `/api`, `/mcp`, cổng 3000/4000 không lộ. VPS thật đã cài xong bằng

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../../config/db";
-import type { Prisma } from "../../generated/prisma/client";
+import { FinishedGoodCategory, type Prisma } from "../../generated/prisma/client";
 import { requirePermission } from "../../middleware/auth";
 import { HttpError } from "../../utils/httpError";
 import { parsePagination } from "../../utils/pagination";
@@ -137,14 +137,10 @@ finishedGoodItemMenuScopeRouter.get("/", async (req, res) => {
   // `active` là cột Boolean nên phải ép kiểu từ chuỗi — cùng cách `productMenuScopeRouter` làm.
   const activeWhere: Prisma.FinishedGoodItemWhereInput =
     req.query.active === "true" ? { active: true } : req.query.active === "false" ? { active: false } : {};
-  // Lọc theo CÔNG THỨC của quán — khác hẳn `shopUserId` ở trên (lọc theo MENU, bị ép cho tài khoản quán).
-  // Món có bản công thức riêng của quán đó, hoặc có bản chung (bản chung áp cho mọi quán). "Có" = có ít
-  // nhất một phiên bản bất kỳ, cùng cách `utils/recipeVersions.ts` phân giải riêng → chung.
-  const recipeShopUserId = typeof req.query.recipeShopUserId === "string" ? req.query.recipeShopUserId : "";
-  const recipeWhere: Prisma.FinishedGoodItemWhereInput = recipeShopUserId
-    ? { recipeVersions: { some: { OR: [{ shopUserId: recipeShopUserId }, { shopUserId: null }] } } }
-    : {};
-  const where: Prisma.FinishedGoodItemWhereInput = { AND: [searchWhere, activeWhere, recipeWhere, menuWhere(shopUserId)] };
+  // Nhóm lạ thì bỏ qua: đưa thẳng giá trị ngoài enum xuống Prisma là lỗi 500.
+  const category = Object.values(FinishedGoodCategory).find((c) => c === req.query.category);
+  const categoryWhere: Prisma.FinishedGoodItemWhereInput = category ? { category } : {};
+  const where: Prisma.FinishedGoodItemWhereInput = { AND: [searchWhere, activeWhere, categoryWhere, menuWhere(shopUserId)] };
 
   const [items, total] = await Promise.all([
     prisma.finishedGoodItem.findMany({
