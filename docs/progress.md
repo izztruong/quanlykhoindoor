@@ -49,9 +49,9 @@ Mục "Còn lại" chỉ gồm việc đã nêu ra rồi chủ động gác lạ
 ### Đồ thành phẩm: thêm ô lọc theo NHÓM; ô lọc quán đổi từ theo công thức sang theo MENU quán — lên `staging` (25/12), chỉ web + server
 Món chưa gán quán nào vẫn hiện ở mọi quán. Đã kiểm: typecheck; gọi API trên `kho_dev_copy`, số khớp SQL. CHƯA bấm thử trên trình duyệt, chưa lên `main`. App chưa có ô lọc này.
 
-### Bộ file triển khai VPS (`deploy/`, Dockerfile server + web), database vẫn ở Neon — lên `staging` (24/12), CHƯA chạy app trên VPS
-Đã dựng thử cả cụm trên Docker local với DB trắng: migrate, HTTPS, web, `/api`, `/mcp`, cổng 3000/4000 không lộ. VPS thật đã cài xong bằng
-`setup-vps.sh`, còn chờ tên miền `indoor.pro.vn` được kích hoạt. Các bước ở `deploy/README.md`; app mobile vẫn trỏ Render.
+### Triển khai VPS (`deploy/`) — https://indoor.pro.vn đang chạy dữ liệu **staging** trên PostgreSQL của VPS (25/12), CHƯA chuyển production
+Caddy dùng chung ở `~/proxy`. Database chép từ Neon staging, khớp 59 bảng; backup 3h sáng + khôi phục thử đã chạy, CHƯA nối R2.
+CHƯA bấm thử trên trình duyệt. Ảnh R2 và push đang tắt trên VPS; web cũ và app mobile vẫn trỏ Render + Neon. Xem `deploy/README.md`.
 
 ### MCP: tool `list_products` — cả bảng hàng hoá (lọc quán / loại / đang dùng / tìm mã-tên, chia trang 500 dòng) — lên `staging` + `main` (22/12)
 Đã kiểm: typecheck; gọi `/mcp` trên `kho_dev_copy` (173 hàng, mọi bộ lọc khớp SQL, lọc quán qua 2 dòng gán tạm). Đã dọn.

@@ -1,0 +1,15 @@
+[Unit]
+Description=Sao luu database app kho len Cloudflare R2
+Wants=network-online.target
+After=network-online.target docker.service
+# Hỏng thì thử lại 3 lần rồi thôi, đêm sau chạy tiếp.
+StartLimitIntervalSec=6h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/bin/bash /home/deploy/quanlykho/deploy/backup/backup.sh
+Restart=on-failure
+RestartSec=10min
+

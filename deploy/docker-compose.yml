@@ -1,4 +1,5 @@
-# Chạy web + API trên VPS; database vẫn ở Neon. Hướng dẫn: deploy/README.md
+# Chạy web + API + PostgreSQL trên VPS. Hướng dẫn: deploy/README.md
+# HTTPS và cổng 80/443 do Caddy dùng chung lo (deploy/proxy), không nằm ở đây.
 name: quanlykho
 
 x-logging: &logging
@@ -6,9 +7,36 @@ x-logging: &logging
   options: { max-size: "10m", max-file: "5" }
 
 services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    mem_limit: 1g
+    shm_size: 128m
+    environment:
+      POSTGRES_USER: kho
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chưa khai POSTGRES_PASSWORD}
+      # Cùng locale với Neon, để thứ tự sắp xếp tên không đổi.
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C.UTF-8
+    # Chỉ nghe trên chính VPS, để máy dev vào bằng SSH tunnel. ĐỪNG bỏ 127.0.0.1: Docker mở cổng
+    # thẳng ra internet, ufw không chặn được.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - db_data:/var/lib/postgresql # PG 18 đổi đường dẫn, không phải .../data
+    networks:
+      default: { aliases: [kho-db] }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kho", "-d", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
   server:
     build: ../apps/server
     restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      db: { condition: service_healthy }
     env_file: .env
     environment:
       NODE_ENV: production
@@ -19,6 +47,11 @@ services:
     # KHÔNG thêm `ports`: app tin X-Forwarded-For của một tầng proxy, và cổng Docker mở ra thì ufw
     # không chặn được.
     expose: ["4000"]
+    # Mạng `proxy` chung với app khác, mà tên service `server`/`web` app nào cũng có thể đặt: gọi nhau
+    # bằng bí danh kho-*, đừng gọi bằng tên service.
+    networks:
+      default:
+      proxy: { aliases: [kho-server] }
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 15s
@@ -31,25 +64,18 @@ services:
     build:
       context: ../apps/web
       args:
+        API_ORIGIN: http://kho-server:4000
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
+    mem_limit: 512m
     expose: ["3000"]
+    networks:
+      proxy: { aliases: [kho-web] }
     logging: *logging
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on: [server, web]
-    ports: ["80:80", "443:443", "443:443/udp"]
-    environment:
-      WEB_DOMAIN: ${WEB_DOMAIN}
-      API_DOMAIN: ${API_DOMAIN}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data # chứng chỉ HTTPS; xoá volume này là phải xin lại
-      - caddy_config:/config
-    logging: *logging
+networks:
+  proxy:
+    external: true
 
 volumes:
-  caddy_data:
-  caddy_config:
+  db_data: # TOÀN BỘ dữ liệu; `docker compose down -v` là xoá sạch

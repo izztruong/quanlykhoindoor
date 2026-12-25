@@ -1,0 +1,2 @@
+# Mỗi app một file trong sites/. Caddy tự xin và gia hạn chứng chỉ HTTPS.
+import sites/*.caddy

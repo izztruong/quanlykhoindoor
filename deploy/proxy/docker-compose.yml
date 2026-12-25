@@ -1,0 +1,27 @@
+# Caddy dùng chung cho mọi app trên VPS, cài một lần vào ~/proxy (xem deploy/README.md).
+# App nào muốn ra internet thì nối vào mạng `proxy` và đặt một file trong conf/sites/.
+name: proxy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      # Gắn cả thư mục chứ không gắn từng file: gắn file thì sửa xong Caddy vẫn đọc bản cũ.
+      - ./conf:/etc/caddy:ro
+      - caddy_data:/data # chứng chỉ HTTPS; xoá volume này là phải xin lại
+      - caddy_config:/config
+    networks: [proxy]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+networks:
+  proxy:
+    name: proxy
+
+volumes:
+  caddy_data:
+  caddy_config:

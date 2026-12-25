@@ -6,7 +6,7 @@ COPY . .
 # Cả ba biến bị nướng vào bundle lúc build: đổi giá trị là phải build lại, không chỉ khởi động lại.
 ARG NEXT_PUBLIC_API_URL=/api
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
-ARG API_ORIGIN=http://server:4000
+ARG API_ORIGIN=http://kho-server:4000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
     API_ORIGIN=$API_ORIGIN \

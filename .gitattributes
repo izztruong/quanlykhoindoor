@@ -1,5 +1,8 @@
 # Script chạy trên VPS (Linux): CRLF của Windows làm bash hỏng ngay dòng đầu.
 *.sh text eol=lf
 Dockerfile text eol=lf
-deploy/Caddyfile text eol=lf
+*.caddy text eol=lf
+deploy/proxy/conf/Caddyfile text eol=lf
 deploy/.env.example text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
